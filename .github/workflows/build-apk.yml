@@ -1,0 +1,121 @@
+# Compile un APK signé, à installer directement sur un téléphone Android pour tester.
+# Pour le Play Store, utiliser « Build AAB » (build-aab.yml).
+#
+# Déclenchement : UNIQUEMENT à la main :
+#   onglet « Actions » > « Build APK » > « Run workflow », puis choisir la branche.
+#
+# L'APK ne contient que l'architecture arm64 (presque tous les téléphones actuels).
+#
+# Secrets : les mêmes que ceux de build-aab.yml.
+name: Build APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Même version de Flutter que celle utilisée pour développer (voir docs/01-installation.md).
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: true
+
+      - name: Dépendances, analyse et tests
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Préparer la clé de signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
+            if [ -z "${!v}" ]; then echo "Secret manquant : $v" >&2; exit 1; fi
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/balamo-upload.jks"
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/balamo-upload.jks"
+          } > android/key.properties
+
+      # Échoue tout de suite, avec un message clair, si le secret ne contient pas le bon keystore.
+      - name: Contrôler le keystore
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          # Empreinte SHA-256 publique du certificat d'envoi (visible aussi dans la Play Console).
+          EXPECTED_SHA256: '94:50:1A:29:AE:19:63:36:F8:A4:85:94:08:F6:43:8D:E2:FC:2F:92:EC:0B:AC:B5:9F:2C:05:84:22:4B:C3:C3'
+        run: |
+          KS="$RUNNER_TEMP/balamo-upload.jks"
+          echo "Taille du keystore décodé : $(stat -c%s "$KS") octets (attendu : 2584)"
+          if ! keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore-list.txt" 2>&1; then
+            cat "$RUNNER_TEMP/keystore-list.txt"
+            echo "Keystore illisible : secret ANDROID_KEYSTORE_BASE64 tronqué ou ANDROID_KEYSTORE_PASSWORD incorrect." >&2
+            exit 1
+          fi
+          grep -E 'Keystore type|contains' "$RUNNER_TEMP/keystore-list.txt"
+          if ! keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > "$RUNNER_TEMP/alias.txt" 2>&1; then
+            echo "L'alias du secret ANDROID_KEY_ALIAS est introuvable dans ce keystore (voir la liste ci-dessus)." >&2
+            exit 1
+          fi
+          FINGERPRINT="$(grep -m1 'SHA-256' "$RUNNER_TEMP/alias.txt" | sed 's/^[^:]*: *//')"
+          echo "Empreinte SHA-256 : $FINGERPRINT"
+          if [ "$FINGERPRINT" != "$EXPECTED_SHA256" ]; then
+            echo "Ce keystore n'est pas celui de la clé d'envoi (empreinte différente)." >&2
+            exit 1
+          fi
+          echo "Keystore conforme."
+
+      - name: Compiler l'APK
+        run: flutter build apk --release --target-platform android-arm64
+
+      # Sans key.properties, Gradle signerait avec la clé de debug.
+      # apksigner est nécessaire : keytool ne lit pas les signatures d'APK v2 et plus.
+      - name: Vérifier la signature
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)"
+          CERTS="$("$APKSIGNER" verify --print-certs "$APK")"
+          echo "$CERTS"
+          if echo "$CERTS" | grep -qi 'Android Debug'; then
+            echo "L'APK est signé avec la clé de debug." >&2
+            exit 1
+          fi
+          sha256sum "$APK"
+
+      - name: Supprimer la clé de signature du runner
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/balamo-upload.jks"
+
+      - name: Lire la version
+        id: version
+        run: |
+          VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | tr '+' '-')"
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: balamo-apk-${{ steps.version.outputs.name }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
