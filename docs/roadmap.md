@@ -41,6 +41,7 @@ Pas d'indice d'origine aux niveaux 1 à 4. Il se paie comme les autres indices, 
 
 Les 613 premiers mots sont importés (voir « Fait »). Il reste les mots de `docs/tasks/mots-sans-definition.csv` : même chaîne de travail, par lots, en commençant par les C1.
 
+- [x] Exporter le CSV de ce qu'il reste à remplir : `dart run tool/exporter_a_remplir.dart` (voir [le mode d'emploi](tasks/LISEZMOI.md)).
 - [ ] Décider si les lots suivants sont rendus au format fiche complète (comme `mots-remplis.json`) ou en une phrase (CSV).
 - [ ] Faire compter les mots de `fiches.json` comme remplis dans le rapport de `tool/importer_definitions.dart` (aujourd'hui, les 613 restent listés « sans définition »).
 - [ ] Relire les définitions importées : elles portent la mention « définition à relire ».

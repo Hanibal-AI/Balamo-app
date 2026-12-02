@@ -97,6 +97,8 @@ Deux sources s'ajoutent au dictionnaire, qui reste prioritaire :
 - **Les fiches complètes** (phrase, étapes du voyage du mot, « À retenir », sources), rendues par le partenaire dans `docs/informations/mots-remplis.json` (613 mots). `dart run tool/importer_fiches.dart` les convertit en `assets/donnees/fiches.json`, refait à chaque import. Les formes conjuguées ou accordées n'ont pas d'étapes. Une fiche l'emporte sur la phrase du CSV pour le même mot.
 - **Le CSV** ci-dessous, une phrase par mot.
 
+Pour renvoyer au partenaire ce qu'il reste à remplir, `dart run tool/exporter_a_remplir.dart` exporte un CSV à jour (voir [le mode d'emploi](docs/tasks/LISEZMOI.md)).
+
 L'une et l'autre peuvent aussi fournir la **phrase de l'indice « Origine »** (`indice_origine`, 80 caractères au maximum, sans le mot qu'elle aide à trouver) : colonne facultative du CSV, champ facultatif de chaque mot du JSON. Détails dans [le mode d'emploi](docs/tasks/LISEZMOI.md).
 
 Les mots sans définition ou sans étymologie sont listés dans [`docs/tasks/mots-sans-definition.csv`](docs/tasks/mots-sans-definition.csv). On le remplit, puis on l'importe dans le jeu. La consigne à donner à une IA est dans [le mode d'emploi](docs/tasks/LISEZMOI.md).

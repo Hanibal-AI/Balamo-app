@@ -18,7 +18,7 @@ const _entete = 'id|mot|categorie|definition|etymologie';
 
 /// En-tête d'un lot qui fournit aussi la phrase de l'indice « Origine ». La
 /// colonne est facultative : le fichier actuel garde ses 5 colonnes.
-const _enteteAvecOrigine = '$_entete|indice_origine';
+const enteteAvecOrigine = '$_entete|indice_origine';
 
 /// Longueur maximale de la phrase d'indice (« vient du lin »).
 const longueurMaxIndiceOrigine = 80;
@@ -99,11 +99,11 @@ typedef Import = ({
 /// Lève une [FormatException] si l'en-tête n'est pas celui attendu.
 Import importer(List<String> lignes, DonneesJeu donnees) {
   final entete = lignes.isEmpty ? '' : lignes.first.replaceFirst('﻿', '');
-  if (entete != _entete && entete != _enteteAvecOrigine) {
+  if (entete != _entete && entete != enteteAvecOrigine) {
     throw const FormatException(
-        'la première ligne doit être « $_entete » ou « $_enteteAvecOrigine ».');
+        'la première ligne doit être « $_entete » ou « $enteteAvecOrigine ».');
   }
-  final avecOrigine = entete == _enteteAvecOrigine;
+  final avecOrigine = entete == enteteAvecOrigine;
   final nombreColonnes = avecOrigine ? 6 : 5;
 
   final mots = motsDuJeu(donnees);

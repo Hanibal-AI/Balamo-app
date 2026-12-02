@@ -1,6 +1,5 @@
 import 'package:balamo/models/donnees_jeu.dart';
 import 'package:balamo/models/mot.dart';
-import 'package:balamo/services/depot_donnees.dart';
 import 'package:balamo/widgets/mini_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -172,7 +171,7 @@ void main() {
 
   group('Les fiches dans le jeu', () {
     test('une fiche complète remplace la phrase du CSV, la définition est gardée', () {
-      final fusion = DepotDonnees.fusionner({
+      final fusion = DonneesJeu.fusionnerComplements({
         'CAVE': {'definition': 'Du CSV.', 'etymologie': 'Phrase du CSV.'},
         'AVEC': {'definition': 'Autre.'},
       }, {

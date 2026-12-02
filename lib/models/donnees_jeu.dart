@@ -172,6 +172,22 @@ class DonneesJeu {
     return sens;
   }
 
+  /// Réunit les textes importés du CSV et les fiches complètes. Pour un même
+  /// mot, la fiche l'emporte sur la phrase du CSV ; la définition du CSV est
+  /// gardée si la fiche n'en a pas.
+  static Map<String, dynamic> fusionnerComplements(
+    Map<String, dynamic> definitions,
+    Map<String, dynamic> fiches,
+  ) =>
+      {
+        ...definitions,
+        for (final MapEntry(key: id, value: fiche) in fiches.entries)
+          id: {
+            ...?definitions[id] as Map<String, dynamic>?,
+            ...fiche as Map<String, dynamic>,
+          },
+      };
+
   factory DonneesJeu.fromJson(
     Map<String, dynamic> j,
     Map<String, dynamic> grille, [

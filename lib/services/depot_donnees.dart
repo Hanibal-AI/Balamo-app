@@ -21,22 +21,6 @@ abstract final class DepotDonnees {
   /// `tool/importer_fiches.dart`).
   static const String cheminFiches = 'assets/donnees/fiches.json';
 
-  /// Réunit les textes importés du CSV et les fiches complètes. Pour un même
-  /// mot, la fiche l'emporte sur la phrase du CSV ; la définition du CSV est
-  /// gardée si la fiche n'en a pas.
-  static Map<String, dynamic> fusionner(
-    Map<String, dynamic> definitions,
-    Map<String, dynamic> fiches,
-  ) =>
-      {
-        ...definitions,
-        for (final MapEntry(key: id, value: fiche) in fiches.entries)
-          id: {
-            ...?definitions[id] as Map<String, dynamic>?,
-            ...fiche as Map<String, dynamic>,
-          },
-      };
-
   static Future<DonneesJeu> charger({AssetBundle? bundle}) async {
     final source = bundle ?? rootBundle;
     final bruts = (
@@ -54,7 +38,7 @@ DonneesJeu _decoder((String, String, String, String) bruts) =>
     DonneesJeu.fromJson(
       jsonDecode(bruts.$1) as Map<String, dynamic>,
       jsonDecode(bruts.$2) as Map<String, dynamic>,
-      DepotDonnees.fusionner(
+      DonneesJeu.fusionnerComplements(
         jsonDecode(bruts.$3) as Map<String, dynamic>,
         jsonDecode(bruts.$4) as Map<String, dynamic>,
       ),

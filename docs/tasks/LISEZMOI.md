@@ -60,6 +60,31 @@ Envoyer les lignes par lots (50 à 100) avec la ligne d'en-tête, puis vérifier
 
 De `C1` (courant) à `C5` (très rare) : c'est le degré de la série dans laquelle le mot est joué. Elle sert à choisir quoi remplir en premier, par exemple les seules lignes `C1`.
 
+## Exporter ce qu'il reste à remplir
+
+Pour envoyer au partenaire la liste à jour, d'après ce que le jeu contient vraiment (dictionnaire, `definitions.json` et `fiches.json`) :
+
+```bash
+dart run tool/exporter_a_remplir.dart
+```
+
+Le fichier `docs/tasks/a-remplir.csv` a les 6 colonnes (`indice_origine` comprise). Il ne contient que les mots **sans étymologie** : un mot qui a déjà sa définition la garde dans la colonne `definition`. Il se remplit avec les mêmes règles et se réimporte tel quel.
+
+Pour envoyer un lot plutôt que tout le fichier :
+
+```bash
+dart run tool/exporter_a_remplir.dart --categories=C1,C2 --limite=500 --saut=0 --sortie=docs/tasks/lot-1.csv
+```
+
+| Option | Rôle |
+| --- | --- |
+| `--categories=C1,C2` | Garder seulement ces degrés |
+| `--limite=500` | Un lot de 500 lignes |
+| `--saut=500` | Commencer après les 500 premières lignes (le lot suivant) |
+| `--sortie=chemin` | Où écrire le fichier |
+
+Le fichier est refait à chaque export : exporter de nouveau après chaque import pour ne renvoyer que ce qui manque.
+
 ## Importer dans le jeu
 
 ```bash
