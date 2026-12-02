@@ -1,5 +1,5 @@
 // Exporte en CSV ce qu'il reste à remplir, selon l'état actuel du jeu :
-// dictionnaire, `definitions.json` et `fiches.json` compris. Le fichier
+// dictionnaire, `definitions.json`, `fiches.json` et `formes.json` compris. Le fichier
 // s'ouvre et se remplit comme `docs/tasks/mots-sans-definition.csv` (voir
 // docs/tasks/LISEZMOI.md) et se réimporte tel quel.
 //
@@ -10,14 +10,13 @@
 // - `--limite` et `--saut` : un lot de `limite` lignes après `saut` lignes.
 // - Un mot qui a déjà sa définition la garde dans la colonne `definition` ;
 //   un mot qui a déjà son étymologie n'est pas exporté.
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:balamo/models/donnees_jeu.dart';
 
+import 'chargement.dart';
 import 'importer_definitions.dart' show enteteAvecOrigine, motsDuJeu;
 
-const _dossier = 'assets/donnees';
 const _sortieParDefaut = 'docs/tasks/a-remplir.csv';
 
 /// Marque d'ordre des octets : Excel et LibreOffice reconnaissent l'UTF-8.
@@ -37,14 +36,7 @@ void main(List<String> arguments) {
     return;
   }
 
-  Map<String, dynamic> lire(String nom) =>
-      jsonDecode(File('$_dossier/$nom.json').readAsStringSync())
-          as Map<String, dynamic>;
-  final donnees = DonneesJeu.fromJson(
-    lire('balamo'),
-    lire('mastergrid'),
-    DonneesJeu.fusionnerComplements(lire('definitions'), lire('fiches')),
-  );
+  final donnees = chargerDonnees();
 
   final categories = options['categories']
       ?.split(',')

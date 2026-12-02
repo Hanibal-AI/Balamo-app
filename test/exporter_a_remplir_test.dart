@@ -72,11 +72,15 @@ void main() {
       expect(resultat.erreurs, isEmpty);
     });
 
-    test('sur les vraies données : plus rien à remplir pour les 613 fiches', () {
+    test('sur les vraies données : seuls les mots sans étymologie sont exportés', () {
       final donnees = chargerVraiesDonnees();
-      final ids = exporterARemplir(donnees).map((l) => l.split('|').first).toSet();
-      expect(ids, isNot(contains('AVEC')));
-      expect(ids, contains('AMI'), reason: 'AMI n\'a encore rien');
+      final ids = exporterARemplir(donnees).skip(1).map((l) => l.split('|').first);
+
+      expect(ids, isNotEmpty);
+      expect(ids, isNot(contains('AVEC')), reason: 'AVEC a une fiche complète');
+      for (final id in ids.take(500)) {
+        expect(donnees.sensDe(id).any((s) => s.mot.aEtymologie), isFalse, reason: id);
+      }
     });
   });
 }

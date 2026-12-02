@@ -11,6 +11,8 @@ import 'dart:io';
 
 import 'package:balamo/models/donnees_jeu.dart';
 
+import 'chargement.dart';
+
 const _csvParDefaut = 'docs/tasks/mots-sans-definition.csv';
 const _dossier = 'assets/donnees';
 const _sortie = '$_dossier/definitions.json';
@@ -55,7 +57,11 @@ void main(List<String> arguments) {
 
   final Import resultat;
   try {
-    resultat = importer(source.readAsLinesSync(), donnees);
+    resultat = importer(
+      source.readAsLinesSync(),
+      donnees,
+      couverts: chargerDonnees().formes.keys.toSet(),
+    );
   } on FormatException catch (e) {
     stderr.writeln('${source.path} : ${e.message}');
     exitCode = 65;
@@ -96,8 +102,15 @@ typedef Import = ({
 
 /// Contrôle les [lignes] du CSV et retient ce qu'elles ajoutent aux [donnees].
 ///
+/// Les [couverts] (les formes de `formes.json`) comptent comme complets dans le
+/// rapport des mots restants, sans empêcher un texte du CSV de les remplacer.
+///
 /// Lève une [FormatException] si l'en-tête n'est pas celui attendu.
-Import importer(List<String> lignes, DonneesJeu donnees) {
+Import importer(
+  List<String> lignes,
+  DonneesJeu donnees, {
+  Set<String> couverts = const {},
+}) {
   final entete = lignes.isEmpty ? '' : lignes.first.replaceFirst('﻿', '');
   if (entete != _entete && entete != enteteAvecOrigine) {
     throw const FormatException(
@@ -151,7 +164,7 @@ Import importer(List<String> lignes, DonneesJeu donnees) {
     final complet =
         (mot.aDefinition || (ajout?.containsKey('definition') ?? false)) &&
             (mot.aEtymologie || (ajout?.containsKey('etymologie') ?? false));
-    if (!complet) restants.update(mot.categorie, (n) => n + 1, ifAbsent: () => 1);
+    if (!complet && !couverts.contains(id)) restants.update(mot.categorie, (n) => n + 1, ifAbsent: () => 1);
   }
 
   return (complements: complements, erreurs: erreurs, restants: restants);

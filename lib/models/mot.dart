@@ -180,3 +180,44 @@ class EtapeFiche {
         texte: (j['texte'] ?? '') as String,
       );
 }
+
+/// Un mot de départ et ce que dit de lui une forme conjuguée ou accordée.
+typedef SegmentForme = ({String lemme, List<String> descriptions});
+
+/// Une forme conjuguée ou accordée (« giclait », « armilles »), décrite par son
+/// ou ses mots de départ. Sa définition et son étymologie se déduisent de ces
+/// segments : on ne stocke que le lemme et la description, pas la phrase.
+class Forme {
+  const Forme(this.segments);
+
+  final List<SegmentForme> segments;
+
+  /// « Forme de « gicler » : troisième personne du singulier de l'imparfait. »
+  String get definition {
+    final morceaux = [
+      for (final s in segments)
+        s.descriptions.isEmpty
+            ? 'forme de « ${s.lemme} »'
+            : 'forme de « ${s.lemme} » : ${s.descriptions.join(' ; ')}',
+    ].join(' ; ');
+    return '${morceaux[0].toUpperCase()}${morceaux.substring(1)}.';
+  }
+
+  /// « Son origine est celle de « gicler ». »
+  String get origine =>
+      'Son origine est celle de ${segments.map((s) => '« ${s.lemme} »').join(' et de ')}.';
+
+  Complement get complement =>
+      Complement(definition: definition, etymologie: origine);
+
+  /// Lit `["gicler", 12]` : le lemme, puis les numéros de description dans
+  /// [descriptions] ; plusieurs segments pour plusieurs lemmes.
+  factory Forme.fromJson(List<dynamic> segments, List<String> descriptions) =>
+      Forme([
+        for (final brut in segments)
+          (
+            lemme: (brut as List).first as String,
+            descriptions: [for (final i in brut.skip(1)) descriptions[i as int]],
+          ),
+      ]);
+}

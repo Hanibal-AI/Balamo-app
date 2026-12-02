@@ -46,6 +46,22 @@ Les 613 premiers mots sont importés (voir « Fait »). Il reste les mots de `do
 - [ ] Faire compter les mots de `fiches.json` comme remplis dans le rapport de `tool/importer_definitions.dart` (aujourd'hui, les 613 restent listés « sans définition »).
 - [ ] Relire les définitions importées : elles portent la mention « définition à relire ».
 
+#### Source possible pour C4 et C5 : le Wiktionnaire français
+
+Sondage du 2 décembre 2026 (échantillons de 50 à 60 mots tirés au hasard par degré, via l'API de fr.wiktionary.org, à confirmer sur un échantillon plus grand) :
+
+| Degré | Page existante | Formes conjuguées ou accordées | Lemmes avec une vraie étymologie |
+| --- | --- | --- | --- |
+| C1 | 100 % | environ 30 % | environ 70 % des lemmes |
+| C4 | 98 % | environ 40 % | environ 54 % des lemmes |
+| C5 | 95 % | **environ 90 %** | 2 lemmes sur 4 (trop peu pour conclure) |
+
+- Les formes (C5 surtout) ont presque toutes une définition (« Pluriel de… », « Première personne du… ») : elles peuvent se générer par règle, sans IA.
+- Beaucoup de lemmes ont seulement une étymologie « à écrire » (ébauche) : environ 30 % en C1, 45 % en C4. Pour ceux-là, il faudra une autre source ou une rédaction relue.
+- Licence du Wiktionnaire : CC BY-SA, il faudra citer la source dans l'app.
+- [ ] Mesurer la couverture sur toute la liste avec le dump du Wiktionnaire (et non page par page : l'API limite le débit).
+- [ ] Écrire un outil qui produit un CSV au format du mode d'emploi à partir du dump.
+
 ### 3. Le mode Serein
 
 **Source :** fiche « Balamo, score et niveaux », section « Le temps ».
@@ -67,6 +83,7 @@ Les 613 premiers mots sont importés (voir « Fait »). Il reste les mots de `do
 
 ## Fait
 
+- [x] Lots 1 et 2 de textes (200 mots C1 courants : définition, étymologie en une phrase, indice d'origine), dans `docs/tasks/definitions-remplies.csv`, à relire.
 - [x] Import des 613 fiches de `mots-remplis.json` (`tool/importer_fiches.dart`, `assets/donnees/fiches.json`) : définition, voyage du mot en étapes, « À retenir » et sources.
 - [x] Barème, pari à échelle, Coup sûr, prix d'indices croissants, étoiles (fiche « Balamo, score et niveaux »).
 - [x] Délai du pari, bonus de vitesse, pause du chrono pendant la lecture d'un mot.

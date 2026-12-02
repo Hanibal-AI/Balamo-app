@@ -79,6 +79,7 @@ class DonneesJeu {
     required this.orthographes,
     required this.partie,
     this.complements = const {},
+    this.formes = const {},
   });
 
   /// Date de génération du fichier de données.
@@ -95,6 +96,10 @@ class DonneesJeu {
 
   /// Textes importés (`assets/donnees/definitions.json`), par orthographe.
   final Map<String, Complement> complements;
+
+  /// Formes conjuguées ou accordées (`assets/donnees/formes.json`), par
+  /// orthographe. Un texte importé ou le dictionnaire passe avant elles.
+  final Map<String, Forme> formes;
 
   /// La phrase de l'indice « Origine » d'une orthographe, si elle est connue.
   String? indiceOrigine(String orthographe) {
@@ -150,7 +155,7 @@ class DonneesJeu {
         mot: mot,
       ));
     }
-    final complement = complements[orthographe];
+    final complement = complements[orthographe] ?? formes[orthographe]?.complement;
     if (complement == null) return sens;
     if (sens.isEmpty) {
       final forme = formeDe(orthographe);
@@ -192,8 +197,10 @@ class DonneesJeu {
     Map<String, dynamic> j,
     Map<String, dynamic> grille, [
     Map<String, dynamic> complements = const {},
+    Map<String, dynamic> formes = const {},
   ]) =>
       DonneesJeu(
+        formes: _lireFormes(formes),
         complements: complements.map(
           (cle, v) =>
               MapEntry(cle, Complement.fromJson(v as Map<String, dynamic>)),
@@ -220,4 +227,13 @@ class DonneesJeu {
               ),
         ],
       );
+}
+
+/// Lit `formes.json` : `{"descriptions": [...], "formes": {"GICLAIT": [["gicler", 3]]}}`.
+Map<String, Forme> _lireFormes(Map<String, dynamic> json) {
+  final descriptions = ((json['descriptions'] ?? const []) as List).cast<String>();
+  final formes = (json['formes'] ?? const <String, dynamic>{}) as Map<String, dynamic>;
+  return formes.map(
+    (id, segments) => MapEntry(id, Forme.fromJson(segments as List, descriptions)),
+  );
 }

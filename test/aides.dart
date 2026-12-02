@@ -18,6 +18,7 @@ DonneesJeu chargerVraiesDonnees() => DonneesJeu.fromJson(
       _lire('balamo'),
       _lire('mastergrid'),
       DonneesJeu.fusionnerComplements(_lire('definitions'), _lire('fiches')),
+      _lire('formes'),
     );
 
 Mot _mot(String lemme) => Mot(
@@ -39,6 +40,7 @@ class DonneesDeTest extends DonneesJeu {
     required super.orthographes,
     required super.partie,
     super.complements,
+    super.formes,
   });
 
   @override
