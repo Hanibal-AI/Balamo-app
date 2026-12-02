@@ -23,6 +23,7 @@ Pas d'indice d'origine aux niveaux 1 à 4. Il se paie comme les autres indices, 
 
 **Ce qu'il faut construire :**
 
+- [x] **L'interrupteur.** `Fonctionnalites.indiceOrigine` (`lib/config/fonctionnalites.dart`), désactivé par défaut ; on l'active avec `--dart-define=INDICE_ORIGINE=true`. Tout le code ci-dessous doit s'y brancher (bouton, prix, `demanderOrigine()`).
 - [x] **Le format des données.** Colonne facultative `indice_origine` du CSV et champ facultatif du JSON, importés par `tool/importer_definitions.dart` et `tool/importer_fiches.dart`, lus par `DonneesJeu.indiceOrigine()` (voir [le mode d'emploi](tasks/LISEZMOI.md)).
 - [ ] **Les données elles-mêmes.** Écrire une phrase par anagramme jouable (aucune n'est encore fournie), en commençant par les niveaux 5 et 6.
 - [ ] **Le règlement.** Dans `Niveau`, un prix d'origine (ou la règle « prix du 2e indice »), et dans `PartieController` une méthode `demanderOrigine()` : choix de l'anagramme dévoilée, calcul du coût, message.
