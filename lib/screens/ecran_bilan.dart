@@ -8,6 +8,7 @@ import '../theme/couleurs.dart';
 import '../theme/typo.dart';
 import '../widgets/boutons.dart';
 import '../widgets/en_tete.dart';
+import '../widgets/envoi_classement.dart';
 import '../widgets/revelation.dart';
 import 'mise_en_page.dart';
 
@@ -108,6 +109,10 @@ class EcranBilan extends StatelessWidget {
               'Temps de recherche : ${_duree(partie.tempsTotal)}.',
               style: Typo.ui(17, couleur: c.encre),
             ),
+          ],
+          if (partie.niveau.estClasse) ...[
+            const SizedBox(height: 14),
+            const EnvoiClassement(),
           ],
           const SizedBox(height: 22),
           const _LigneTitres(),

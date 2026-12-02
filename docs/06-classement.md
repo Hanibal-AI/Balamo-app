@@ -1,0 +1,55 @@
+# 06 · Classement en ligne
+
+Deux classements par niveau de **Compétition** (3, 6, 9, 10), hébergés sur Supabase :
+
+- **Cette semaine** : le meilleur score de chaque joueur depuis le lundi 00:00 (heure de Paris). Il repart de zéro chaque lundi.
+- **Records** : le meilleur score de tous les temps.
+
+Le score classé est celui de la partie, **bonus de vitesse compris**. Les niveaux d'Entraînement et le futur mode Serein n'y entrent pas.
+
+## Le joueur
+
+Aucun compte à créer : l'application ouvre une **connexion anonyme** au premier envoi. Le serveur donne un pseudo provisoire (« Joueur4821 ») que le joueur change depuis l'écran Classement (3 à 16 caractères : lettres, chiffres, `_`, `-`). Le joueur peut aussi y supprimer son compte et ses scores.
+
+Limite connue : l'identité vit dans l'appareil. Désinstaller l'app ou effacer ses données fait perdre le pseudo et les scores en ligne (les records locaux restent aussi dans l'appareil). Une liaison à un e-mail ou à un compte Google réglerait cela.
+
+## Où est le code
+
+| Rôle | Fichier |
+| --- | --- |
+| Base et règles de sécurité | `supabase/migrations/20261202000000_classement.sql` |
+| Adresse du projet, clé publique | `lib/config/supabase_config.dart` |
+| Contrat du service, erreurs | `lib/services/classement.dart` |
+| Appels à Supabase | `lib/services/classement_supabase.dart` |
+| État : envoi, lecture, pseudo | `lib/logic/classement_controller.dart` |
+| Écran du classement | `lib/screens/ecran_classement.dart` |
+| Envoi au bilan | `lib/widgets/envoi_classement.dart` |
+
+`PartieController.surPartieClassee` signale la fin d'une partie classée ; `main.dart` la branche sur `ClassementController.envoyer`. Si Supabase ne démarre pas, le jeu reste jouable (`ClassementIndisponible`).
+
+## Mise en place du serveur (une fois)
+
+1. Tableau de bord Supabase > Authentication > Sign In / Providers : activer **Allow anonymous sign-ins**.
+2. Appliquer `supabase/migrations/20261202000000_classement.sql` : automatiquement par la CI (voir ci-dessous), ou en collant le fichier dans « SQL Editor », ou avec `supabase link --project-ref <ref>` puis `supabase db push`.
+3. Lancer l'application : l'écran Classement doit s'ouvrir sans erreur.
+
+### Migrations automatiques
+
+Le workflow `.github/workflows/supabase-migrations.yml` lance `supabase db push` **à la main** depuis l'onglet Actions (jamais à un push : les migrations déjà appliquées à la main le feraient échouer). Il demande deux secrets GitHub : `SUPABASE_ACCESS_TOKEN` (jeton créé sur supabase.com/dashboard/account/tokens) et `SUPABASE_DB_PASSWORD`. Une migration appliquée ne se modifie plus : toute évolution de la base passe par un nouveau fichier daté.
+
+Pour viser un autre projet : `--dart-define=SUPABASE_URL=… --dart-define=SUPABASE_PUBLISHABLE_KEY=…`.
+
+## Sécurité
+
+- Seules l'adresse et la clé **publishable** sont dans l'application. Le mot de passe de la base et la clé *secret* n'y vont jamais.
+- Les tables sont fermées (RLS sans politique, droits retirés) : tout passe par des fonctions SQL qui contrôlent leurs entrées.
+- `envoyer_score` refuse un niveau non classé, un score au-dessus du plafond du niveau (`niveaux_classes`) et plus d'une partie toutes les 20 secondes.
+- Ces garde-fous écartent les scores impossibles, pas un tricheur prudent : le client reste la source du score. Une vraie validation demanderait de rejouer la partie côté serveur.
+- Les plafonds de `niveaux_classes` sont à recalculer si le barème (`regles.dart`) ou un niveau (`niveau.dart`) change.
+
+## À faire
+
+- Filtre de pseudos injurieux et signalement.
+- Lien du compte à un e-mail, pour retrouver ses scores après une réinstallation.
+- Mettre à jour le formulaire « Sécurité des données » du Play Store et la politique de confidentialité (pseudo et scores collectés).
+- Mode Serein : classement séparé (voir la roadmap).

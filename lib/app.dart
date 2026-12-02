@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'logic/classement_controller.dart';
 import 'logic/partie_controller.dart';
 import 'logic/reglages_audio.dart';
 import 'models/etat_manche.dart';
@@ -16,13 +17,21 @@ import 'theme/typo.dart';
 /// trois écrans. L'écran affiché découle de l'état de la partie
 /// ([PartieController.vue]) : il n'y a pas de pile de navigation à gérer.
 class BalamoApp extends StatelessWidget {
-  BalamoApp({super.key, required this.partie, ReglagesAudio? reglagesAudio})
-      : reglagesAudio = reglagesAudio ?? ReglagesAudio.muets();
+  BalamoApp({
+    super.key,
+    required this.partie,
+    ReglagesAudio? reglagesAudio,
+    ClassementController? classement,
+  })  : reglagesAudio = reglagesAudio ?? ReglagesAudio.muets(),
+        classement = classement ?? ClassementController.indisponible();
 
   final PartieController partie;
 
   /// Interrupteurs « Sons » et « Musique ». Muets par défaut (tests).
   final ReglagesAudio reglagesAudio;
+
+  /// Classement en ligne. Indisponible par défaut (tests).
+  final ClassementController classement;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +39,7 @@ class BalamoApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider<PartieController>.value(value: partie),
         ChangeNotifierProvider<ReglagesAudio>.value(value: reglagesAudio),
+        ChangeNotifierProvider<ClassementController>.value(value: classement),
       ],
       child: MaterialApp(
         title: 'Balamo',

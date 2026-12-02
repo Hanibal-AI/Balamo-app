@@ -214,6 +214,12 @@ enum Niveau {
   final int objectifPourcent;
 
   bool get aChrono => chronoSecondes > 0;
+
+  /// Les parties de ce niveau entrent-elles au classement ? Seule la
+  /// Compétition y entre : son chrono rend les scores comparables. Les
+  /// plafonds de score acceptés par le serveur sont dans
+  /// `supabase/migrations/`.
+  bool get estClasse => categorie == Categorie.competition;
   bool get aChronoPari => pariSecondes > 0;
 
   /// Prix de l'indice numéro [rang] du mot (0 = le premier).
@@ -232,6 +238,10 @@ enum Niveau {
       lettres <= lettresMax &&
       partDegres.containsKey(degre) &&
       (anagrammes == 0 ? aDesPieges : anagrammes <= anagrammesMax);
+
+  /// Les niveaux qui ont un classement.
+  static List<Niveau> get classes =>
+      values.where((n) => n.estClasse).toList(growable: false);
 
   static Niveau depuisNumero(int numero) =>
       Niveau.values.firstWhere((n) => n.numero == numero);

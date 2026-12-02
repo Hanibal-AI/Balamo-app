@@ -1,0 +1,50 @@
+# Applique sur Supabase les migrations de `supabase/migrations/` qui n'y sont
+# pas encore (`supabase db push`).
+#
+# Déclenchement : UNIQUEMENT à la main (onglet « Actions » > « Supabase
+# migrations » > « Run workflow »), jamais à un push.
+#
+# Une migration appliquée ne se modifie plus : pour changer la base, on ajoute
+# un NOUVEAU fichier daté (supabase/migrations/AAAAMMJJHHMMSS_nom.sql).
+#
+# Secrets à créer (Settings > Secrets and variables > Actions) :
+#   SUPABASE_ACCESS_TOKEN  jeton personnel : supabase.com/dashboard/account/tokens
+#   SUPABASE_DB_PASSWORD   mot de passe de la base du projet
+name: Supabase migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Jamais deux applications de migrations en même temps.
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+env:
+  # Identifiant du projet (visible dans son adresse) : ce n'est pas un secret.
+  SUPABASE_PROJECT_REF: hxvcawxjvjhwleyylrrw
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+jobs:
+  migrer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Relier le projet
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+
+      - name: Migrations en attente
+        run: supabase db push --dry-run
+
+      - name: Appliquer les migrations
+        run: supabase db push

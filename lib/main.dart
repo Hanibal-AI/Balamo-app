@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app.dart';
+import 'logic/classement_controller.dart';
 import 'logic/partie_controller.dart';
 import 'logic/reglages_audio.dart';
 import 'services/audio.dart';
 import 'services/audio_balamo.dart';
+import 'services/classement_supabase.dart';
 import 'services/depot_donnees.dart';
 import 'services/stockage.dart';
 
@@ -31,6 +33,7 @@ class _DemarrageState extends State<Demarrage> with WidgetsBindingObserver {
   final Audio _audio = AudioBalamo();
   PartieController? _partie;
   ReglagesAudio? _reglagesAudio;
+  ClassementController? _classement;
   Object? _erreur;
 
   @override
@@ -48,14 +51,18 @@ class _DemarrageState extends State<Demarrage> with WidgetsBindingObserver {
       final reglages = ReglagesAudio(stockage: stockage, audio: _audio);
       final partie = PartieController(donnees: donnees, stockage: stockage)
         ..surRetour = _signaler;
+      final classement = ClassementController(await ouvrirClassement());
+      partie.surPartieClassee = classement.envoyer;
       if (!mounted) {
         partie.dispose();
         reglages.dispose();
+        classement.dispose();
         return;
       }
       setState(() {
         _partie = partie;
         _reglagesAudio = reglages;
+        _classement = classement;
       });
       // Les sons se chargent pendant que l'accueil s'affiche.
       unawaited(_audio.preparer());
@@ -119,6 +126,7 @@ class _DemarrageState extends State<Demarrage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _partie?.dispose();
     _reglagesAudio?.dispose();
+    _classement?.dispose();
     unawaited(_audio.liberer());
     super.dispose();
   }
@@ -129,6 +137,10 @@ class _DemarrageState extends State<Demarrage> with WidgetsBindingObserver {
     if (partie == null) {
       return EcranDemarrage(erreur: _erreur, onReessayer: _charger);
     }
-    return BalamoApp(partie: partie, reglagesAudio: _reglagesAudio);
+    return BalamoApp(
+      partie: partie,
+      reglagesAudio: _reglagesAudio,
+      classement: _classement,
+    );
   }
 }

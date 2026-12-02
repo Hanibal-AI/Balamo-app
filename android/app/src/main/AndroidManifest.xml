@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Le classement en ligne (Supabase) a besoin du réseau. Les manifestes
+         debug et profile le déclarent déjà ; les versions publiées, non. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- L'activité est verrouillée en portrait (screenOrientation) : sans cette
          déclaration, le Play Store en déduit que l'écran portrait est une
          exigence matérielle et masque l'app sur les appareils qui ne

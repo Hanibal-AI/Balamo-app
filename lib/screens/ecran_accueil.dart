@@ -9,6 +9,7 @@ import '../widgets/boutons.dart';
 import '../widgets/en_tete.dart';
 import '../widgets/choix_niveau.dart';
 import '../widgets/regles_feuille.dart';
+import 'ecran_classement.dart';
 import 'mise_en_page.dart';
 
 /// Accueil : choix de la catégorie et du niveau.
@@ -73,18 +74,25 @@ class EcranAccueil extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: c.filet)),
             ),
-            child: Row(
+            // Sur un écran étroit, le décompte des mots passe à la ligne.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton.icon(
                   onPressed: () => montrerRegles(context),
                   icon: const Icon(Icons.menu_book_outlined, size: 20),
                   label: const Text('Règles et points'),
                 ),
-                const Spacer(),
-                Flexible(
+                TextButton.icon(
+                  onPressed: () => ouvrirClassement(context),
+                  icon: const Icon(Icons.leaderboard_outlined, size: 20),
+                  label: const Text('Classement'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
                     '${donnees.partie.length} mots à jouer',
-                    textAlign: TextAlign.end,
                     style: Typo.ui(13.5, couleur: c.encreDouce),
                   ),
                 ),

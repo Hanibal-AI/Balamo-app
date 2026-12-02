@@ -52,6 +52,7 @@ L'historique est dans [`CHANGELOG.md`](CHANGELOG.md).
 | [03 · Compiler l'APK](docs/03-build-apk.md) | APK de test et de production, installation, signature |
 | [04 · Architecture](docs/04-architecture.md) | Organisation de `lib/`, où modifier les règles ou l'interface |
 | [05 · Gameplay](docs/05-gameplay.md) | Points, modes, niveaux, indices, chrono, objectifs |
+| [06 · Classement](docs/06-classement.md) | Classement hebdomadaire et records, Supabase, mise en place du serveur |
 | [Roadmap](docs/roadmap.md) | Ce qui reste à faire |
 
 ## Règles en bref

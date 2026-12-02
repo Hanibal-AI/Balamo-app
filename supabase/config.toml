@@ -1,0 +1,3 @@
+# Configuration minimale du CLI Supabase (`supabase init` en génère une plus
+# complète). Elle suffit à `supabase link` et `supabase db push`.
+project_id = "balamo"

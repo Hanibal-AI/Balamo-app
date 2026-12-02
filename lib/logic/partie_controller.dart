@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models/donnees_jeu.dart';
 import '../models/etat_manche.dart';
 import '../models/niveau.dart';
+import '../models/score_partie.dart';
 import '../services/stockage.dart';
 import 'regles.dart';
 import 'tirage.dart';
@@ -82,6 +83,10 @@ class PartieController extends ChangeNotifier {
 
   /// Branché par l'application pour déclencher les vibrations.
   void Function(Retour retour)? surRetour;
+
+  /// Branché par l'application pour envoyer au classement le score d'une
+  /// partie terminée (niveaux classés seulement).
+  void Function(ScorePartie partie)? surPartieClassee;
 
   // ---------------------------------------------------------------- réglages
 
@@ -303,6 +308,9 @@ class PartieController extends ChangeNotifier {
       _annulerMinuteries();
       _debloquerLeSuivant();
       _vue = Vue.bilan;
+      if (_niveau.estClasse) {
+        surPartieClassee?.call((niveau: _niveau, score: score, etoiles: etoiles));
+      }
       surRetour?.call(nouveauRecord ? Retour.nouveauRecord : Retour.bilan);
       notifyListeners();
     } else {
