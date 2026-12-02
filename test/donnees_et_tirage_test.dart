@@ -19,7 +19,8 @@ void main() {
         final lot = donnees.lot(niveau);
         final series = lot.where((p) => !p.estPiege);
         expect(series.length, greaterThanOrEqualTo(5), reason: '${niveau.numero}');
-        expect(lot.length - series.length, greaterThanOrEqualTo(niveau.pieges));
+        expect(lot.length - series.length,
+            greaterThanOrEqualTo(niveau.aDesPieges ? 1 : 0));
         for (final mot in lot) {
           expect(mot.tuiles.length,
               inInclusiveRange(niveau.lettresMin, niveau.lettresMax));
@@ -72,7 +73,7 @@ void main() {
 
   group('La pioche', () {
     for (final niveau in Niveau.values) {
-      test('niveau ${niveau.numero} : cinq mots, avec le bon nombre de pièges', () {
+      test('niveau ${niveau.numero} : cinq mots, des pièges seulement si le niveau en a', () {
         final lot = donnees.lot(niveau);
         for (var graine = 0; graine < 5; graine++) {
           final pioche = composerPioche(
@@ -83,10 +84,24 @@ void main() {
           expect(pioche, hasLength(5));
           expect(pioche.every(lot.contains), isTrue);
           expect(pioche.map((p) => p.cleAnagramme).toSet(), hasLength(5));
-          expect(pioche.where((p) => p.estPiege), hasLength(niveau.pieges));
+          if (!niveau.aDesPieges) {
+            expect(pioche.where((p) => p.estPiege), isEmpty);
+          }
         }
       });
     }
+
+    test('la part de pièges suit la chance du niveau, mot par mot', () {
+      for (final niveau in [Niveau.n2, Niveau.n8]) {
+        final lot = donnees.lot(niveau);
+        final pieges = [
+          for (var graine = 0; graine < 300; graine++)
+            ...composerPioche(lot: lot, niveau: niveau, hasard: Random(graine))
+        ].where((p) => p.estPiege).length;
+        expect(pieges / (300 * 5), closeTo(niveau.partPieges, 0.04),
+            reason: 'niveau ${niveau.numero}');
+      }
+    });
 
     test('le degré des mots tirés suit la part prévue au niveau', () {
       // Niveau 9 : 70 % de C4, alors que la réserve est surtout en C5.

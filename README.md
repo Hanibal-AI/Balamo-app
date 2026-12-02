@@ -46,6 +46,8 @@ L'historique est dans [`CHANGELOG.md`](CHANGELOG.md).
 | [02 · Développement et test](docs/02-developpement-et-test.md) | Lancer sur téléphone ou émulateur, Hot Reload, tests |
 | [03 · Compiler l'APK](docs/03-build-apk.md) | APK de test et de production, installation, signature |
 | [04 · Architecture](docs/04-architecture.md) | Organisation de `lib/`, où modifier les règles ou l'interface |
+| [05 · Gameplay](docs/05-gameplay.md) | Points, modes, niveaux, indices, chrono, objectifs |
+| [Roadmap](docs/roadmap.md) | Ce qui reste à faire |
 
 ## Règles en bref
 

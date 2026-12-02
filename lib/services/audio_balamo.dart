@@ -38,7 +38,6 @@ const Map<Retour, _Bruitage> _bruitages = {
   Retour.melange: _Bruitage(['melanger'], volume: 0.8),
   Retour.toutRamene: _Bruitage(['ramener'], volume: 0.8),
   Retour.indice: _Bruitage(['indice'], volume: 0.8),
-  Retour.indiceRefuse: _Bruitage(['indice_refuse'], volume: 0.7),
   Retour.motTrouve: _Bruitage(['mot_trouve'], volume: 0.9),
   Retour.toutesTrouvees: _Bruitage(['toutes_trouvees'], volume: 0.95),
   Retour.motRefuse: _Bruitage(['mot_refuse'], volume: 0.75),

@@ -116,7 +116,7 @@ void main() {
       expect(entendus, [Retour.jetonSaisi, Retour.jetonRepris]);
     });
 
-    test('pari raté, indice refusé, réponses demandées, départ', () {
+    test('pari raté, indice, réponses demandées, départ', () {
       final (partie, entendus) = _partieEcoutee();
       partie
         ..commencerPartie()
@@ -124,8 +124,8 @@ void main() {
         ..validerPari();
       expect(entendus.last, Retour.pariRate);
 
-      partie.demanderIndice(); // 0 point : refusé
-      expect(entendus.last, Retour.indiceRefuse);
+      partie.demanderIndice();
+      expect(entendus.last, Retour.indice);
 
       partie.abandonner();
       expect(entendus.last, Retour.reponses);

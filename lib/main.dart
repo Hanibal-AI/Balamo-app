@@ -86,7 +86,6 @@ class _DemarrageState extends State<Demarrage> with WidgetsBindingObserver {
         HapticFeedback.mediumImpact();
       case Retour.pariRate:
       case Retour.motRefuse:
-      case Retour.indiceRefuse:
         HapticFeedback.heavyImpact();
       case Retour.toutesTrouvees:
       case Retour.tempsEcoule:

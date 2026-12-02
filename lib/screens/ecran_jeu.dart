@@ -219,13 +219,25 @@ class _PanneauPari extends StatelessWidget {
   Widget build(BuildContext context) {
     final partie = context.watch<PartieController>();
     final c = context.couleurs;
+    final delai = partie.secondesPariRestantes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'Ce mot a-t-il au moins une anagramme ?',
-          style: Typo.titre(22, couleur: c.encre, graisse: FontWeight.w700, hauteur: 1.2),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Ce mot a-t-il au moins une anagramme ?',
+                style: Typo.titre(22,
+                    couleur: c.encre, graisse: FontWeight.w700, hauteur: 1.2),
+              ),
+            ),
+            if (delai != null) ...[
+              const SizedBox(width: 10),
+              _Chrono(secondes: delai, urgent: partie.pariUrgent),
+            ],
+          ],
         ),
         const SizedBox(height: 12),
         Row(
@@ -283,6 +295,15 @@ class _PanneauPari extends StatelessWidget {
                   ),
                 ),
         ),
+        if (partie.coupSurDisponible) ...[
+          const SizedBox(height: 10),
+          BoutonOutil(
+            icone: Icons.bolt_rounded,
+            libelle: partie.coupSurPose ? 'Coup sûr posé · points ×2' : 'Poser le Coup sûr',
+            detail: 'un seul par partie',
+            onPressed: partie.basculerCoupSur,
+          ),
+        ],
         const SizedBox(height: 14),
         BoutonBalamo(
           libelle: 'Valider le pari',
@@ -340,7 +361,12 @@ class _PanneauRecherche extends StatelessWidget {
         Row(
           children: [
             if (secondes != null) ...[
-              _Chrono(secondes: secondes, urgent: partie.chronoUrgent),
+              _Chrono(
+                secondes: secondes,
+                urgent: partie.chronoUrgent,
+                enPause: partie.chronoEnPause,
+                onReprendre: partie.reprendreChrono,
+              ),
               const SizedBox(width: 10),
             ],
             Expanded(
@@ -379,7 +405,6 @@ class _PanneauRecherche extends StatelessWidget {
                   icone: Icons.lightbulb_outline_rounded,
                   libelle: 'Indice',
                   detail: '−${partie.coutIndice}',
-                  attenue: !partie.indiceAbordable,
                   onPressed: partie.indicesEpuises ? null : partie.demanderIndice,
                 ),
               ),
@@ -444,18 +469,29 @@ class _Message extends StatelessWidget {
 }
 
 class _Chrono extends StatelessWidget {
-  const _Chrono({required this.secondes, required this.urgent});
+  const _Chrono({
+    required this.secondes,
+    required this.urgent,
+    this.enPause = false,
+    this.onReprendre,
+  });
 
   final int secondes;
   final bool urgent;
+
+  /// Chrono arrêté pendant la lecture : un appui le relance.
+  final bool enPause;
+  final VoidCallback? onReprendre;
 
   @override
   Widget build(BuildContext context) {
     final c = context.couleurs;
     final couleur = urgent ? c.non : c.encre;
     final texte = '${secondes ~/ 60}:${(secondes % 60).toString().padLeft(2, '0')}';
-    return Semantics(
-      label: 'Temps restant : $secondes secondes',
+    final pastille = Semantics(
+      label: enPause
+          ? 'Chrono en pause, $secondes secondes restantes. Touche pour reprendre.'
+          : 'Temps restant : $secondes secondes',
       excludeSemantics: true,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -468,12 +504,23 @@ class _Chrono extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.timer_outlined, size: 17, color: couleur),
+            Icon(enPause ? Icons.pause_rounded : Icons.timer_outlined,
+                size: 17, color: couleur),
             const SizedBox(width: 5),
             Text(texte, style: Typo.jeton(16, couleur: couleur)),
+            if (enPause) ...[
+              const SizedBox(width: 6),
+              Text('Reprendre', style: Typo.capitales(12.5, couleur: c.violette)),
+            ],
           ],
         ),
       ),
+    );
+    if (!enPause || onReprendre == null) return pastille;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onReprendre,
+      child: pastille,
     );
   }
 }

@@ -5,8 +5,9 @@ import '../models/niveau.dart';
 import 'regles.dart';
 
 /// Compose la pioche d'une partie à partir du [lot] de mots du [niveau] :
-/// [Niveau.pieges] mots pièges (sans anagramme), puis des mots à anagrammes
-/// dont le degré est tiré selon [Niveau.partDegres].
+/// des mots pièges (sans anagramme) puis des mots à anagrammes dont le degré
+/// est tiré selon [Niveau.partDegres]. Chaque mot de la partie est un piège
+/// avec la chance [Niveau.partPieges], tirée mot par mot, sans quota.
 ///
 /// La pioche se consomme par la fin (`removeLast`).
 List<EntreePartie> composerPioche({
@@ -15,7 +16,9 @@ List<EntreePartie> composerPioche({
   required Random hasard,
 }) {
   final melange = [...lot]..shuffle(hasard);
-  final pioche = melange.where((p) => p.estPiege).take(niveau.pieges).toList();
+  final nombrePieges = List.generate(Regles.motsParPartie,
+      (_) => hasard.nextDouble() < niveau.partPieges).where((piege) => piege).length;
+  final pioche = melange.where((p) => p.estPiege).take(nombrePieges).toList();
 
   final series = <int, List<EntreePartie>>{};
   for (final mot in melange.where((p) => !p.estPiege)) {

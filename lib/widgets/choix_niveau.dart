@@ -276,6 +276,15 @@ class _CaseNiveau extends StatelessWidget {
   }
 }
 
+/// « 25 % » ou « 37,5 % ».
+String _pourcent(double part) {
+  final valeur = part * 100;
+  final texte = valeur == valeur.roundToDouble()
+      ? valeur.round().toString()
+      : valeur.toStringAsFixed(1).replaceAll('.', ',');
+  return '$texte %';
+}
+
 /// Ce qui attend le joueur au niveau sélectionné.
 class _FicheNiveau extends StatelessWidget {
   const _FicheNiveau({required this.niveau});
@@ -283,21 +292,26 @@ class _FicheNiveau extends StatelessWidget {
   final Niveau niveau;
 
   List<String> get _lignes {
-    final pieges = niveau.pieges;
     final indices = niveau.indicesMax;
+    final prix = niveau.prixIndices.join(' / ');
     return [
       '${Regles.motsParPartie} mots de ${niveau.lettresMin} à ${niveau.lettresMax} lettres, '
-          '${pieges == 0 ? 'sans piège' : 'dont $pieges piège${pieges > 1 ? 's' : ''}'}',
+          '${niveau.aDesPieges ? 'avec des pièges (${_pourcent(niveau.partPieges)} par mot)' : 'sans piège'}',
       niveau.demandeCombien
-          ? 'Pari oui / non, puis combien'
+          ? 'Pari : 0, 1, 2 ou 3 anagrammes et plus'
           : 'Pari oui / non seulement',
+      if (niveau.aChronoPari)
+        '${niveau.pariSecondes} secondes pour parier'
+      else
+        'Pari sans limite de temps',
+      if (niveau.coupSur) 'Un jeton Coup sûr : un pari juste vaut double',
       if (niveau.aChrono)
-        '${niveau.chronoSecondes} secondes par mot, temps mesuré'
+        '${niveau.chronoSecondes} secondes par mot, bonus de vitesse'
       else
         'Sans chrono',
       indices == null
-          ? 'Indices à ${niveau.prixIndice} points'
-          : '$indices indice${indices > 1 ? 's' : ''} par mot, à ${niveau.prixIndice} points',
+          ? 'Indices à $prix points'
+          : '$indices indice${indices > 1 ? 's' : ''} par mot : $prix points',
       if (niveau != Niveau.values.last)
         'Niveau suivant : ${niveau.objectifPourcent} % du meilleur score',
     ];

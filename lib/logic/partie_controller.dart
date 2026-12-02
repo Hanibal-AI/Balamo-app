@@ -36,7 +36,6 @@ enum Retour {
   melange,
   toutRamene,
   indice,
-  indiceRefuse,
   motTrouve,
   toutesTrouvees,
   motRefuse,
@@ -115,17 +114,25 @@ class PartieController extends ChangeNotifier {
   // ------------------------------------------------------------------- partie
 
   Vue _vue = Vue.accueil;
-  int _score = 0;
   int _manche = 0;
   int _record = 0;
   int _recordAvantPartie = 0;
   int _objectif = 0;
+  int _maximum = 0;
+  bool _coupSurRestant = false;
   Niveau? _niveauGagne;
   List<EntreePartie> _pioche = [];
   List<BilanManche> _journal = [];
 
   Vue get vue => _vue;
-  int get score => _score;
+
+  /// Score de la partie : somme des points des mots (bonus de vitesse inclus).
+  int get score => _journal.fold(0, (total, m) => total + m.points);
+
+  /// Score qui compte pour l'objectif et les étoiles : sans bonus de vitesse,
+  /// pour qu'un joueur lent mais juste progresse.
+  int get scoreSansVitesse =>
+      _journal.fold(0, (total, m) => total + m.points - m.bonusVitesse);
   int get manche => _manche;
 
   /// Meilleur score atteint pour ce niveau.
@@ -138,7 +145,17 @@ class PartieController extends ChangeNotifier {
   /// Score à atteindre pour débloquer le niveau suivant, calculé sur les mots
   /// réellement tirés.
   int get objectif => _objectif;
-  bool get objectifAtteint => _score >= _objectif;
+  bool get objectifAtteint => scoreSansVitesse >= _objectif;
+
+  /// Étoiles de la partie : 0 sous l'objectif, 1 à l'objectif, 2 à 75 % et 3 à
+  /// 90 % du score maximal du tirage.
+  int get etoiles {
+    if (!objectifAtteint) return 0;
+    final part = _maximum == 0 ? 0 : scoreSansVitesse * 100 / _maximum;
+    if (part >= Regles.pourcentTroisEtoiles) return 3;
+    if (part >= Regles.pourcentDeuxEtoiles) return 2;
+    return 1;
+  }
 
   /// Niveau débloqué par la partie qui vient de se terminer, s'il y en a un.
   Niveau? get niveauGagne => _niveauGagne;
@@ -218,9 +235,10 @@ class PartieController extends ChangeNotifier {
       niveau: _niveau,
       hasard: _hasard,
     );
-    _objectif = _calculerObjectif();
+    _maximum = _calculerMaximum();
+    _objectif = (_maximum * _niveau.objectifPourcent / 100).ceil();
+    _coupSurRestant = _niveau.coupSur;
     _niveauGagne = null;
-    _score = 0;
     _manche = 0;
     _journal = [];
     _record = _stockage.lireRecord(_niveau);
@@ -230,17 +248,13 @@ class PartieController extends ChangeNotifier {
     _nouvelleManche();
   }
 
-  int _calculerObjectif() {
-    final base = _pioche.fold(
-      0,
-      (total, mot) =>
-          total +
-          Regles.pointsMaximum(mot.anagrammes.length,
-              demandeCombien: _niveau.demandeCombien),
-    );
-    return (base * _niveau.multiplicateur * _niveau.objectifPourcent / 100)
-        .ceil();
-  }
+  /// Meilleur score possible du tirage : sans indice, Coup sûr ni bonus.
+  int _calculerMaximum() =>
+      _pioche.fold(
+          0,
+          (total, mot) =>
+              total + Regles.pointsMaximum(mot.anagrammes.length, _niveau)) *
+      _niveau.multiplicateur;
 
   void _debloquerLeSuivant() {
     if (!objectifAtteint || _niveau.numero >= Niveau.values.length) return;
@@ -262,6 +276,10 @@ class PartieController extends ChangeNotifier {
     _verdict = null;
     _trouvees = [];
     _indices = 0;
+    _pariBase = 0;
+    _anagrammesBase = 0;
+    _coutIndices = 0;
+    _coupSurPose = false;
     _plateau = [];
     _chevalet = [];
     _message = '';
@@ -274,6 +292,7 @@ class PartieController extends ChangeNotifier {
       tuiles: mot.tuiles,
       total: mot.anagrammes.length,
     ));
+    if (_niveau.aChronoPari) _lancerChronoPari(_niveau.pariSecondes);
     notifyListeners();
   }
 
@@ -317,39 +336,89 @@ class PartieController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Le jeton « Coup sûr » est-il encore à jouer sur ce pari ?
+  bool get coupSurDisponible =>
+      _phase == Phase.pari && _niveau.coupSur && _coupSurRestant;
+  bool get coupSurPose => _coupSurPose;
+
+  /// Pose ou reprend le jeton « Coup sûr » avant de valider le pari.
+  void basculerCoupSur() {
+    if (!coupSurDisponible) return;
+    _coupSurPose = !_coupSurPose;
+    surRetour?.call(Retour.choix);
+    notifyListeners();
+  }
+
   void validerPari() {
     if (_phase != Phase.pari || !pariValidable) return;
+    _regler();
+  }
+
+  /// Le délai du pari est écoulé : le pari compte comme non joué.
+  void _expirerPari() {
+    if (_phase != Phase.pari) return;
+    _pari = null;
+    _nombre = null;
+    _regler();
+  }
+
+  /// Le nombre parié est-il exact sur ce mot ?
+  bool get _nombreExact =>
+      _niveau.demandeCombien &&
+      _pari == true &&
+      Regles.nombreJuste(_nombre, courant.anagrammes.length);
+
+  /// Points du pari, avant Coup sûr et multiplicateur. Un pari non joué
+  /// (`_pari == null`) ou faux ne rapporte rien.
+  int _pointsDuPari(int total) {
+    if (_pari == null) return 0;
+    if (total == 0) return _pari == false ? _niveau.gainNon : 0;
+    if (_pari != true) return 0;
+    return _nombreExact ? Regles.pointsBonNombre : Regles.pointsBonPari;
+  }
+
+  /// Règle le pari : points, message, puis recherche ou fin du mot piège.
+  void _regler() {
+    _annulerChronoPari();
     final total = courant.anagrammes.length;
     final aDesAnagrammes = total > 0;
     final k = _niveau.multiplicateur;
-    final juste = _pari == aDesAnagrammes;
-    final texte = <String>[];
-    var gain = 0;
+    final joue = _pari != null;
+    final points = _pointsDuPari(total);
+    final juste = points > 0;
+    final doubleur = _coupSurPose && juste;
+    if (_coupSurPose && joue) _coupSurRestant = false;
+    _pariBase = points * (doubleur ? Regles.facteurCoupSur : 1);
 
-    _journal.last.pariJuste = juste;
-    if (juste) {
-      final p = aDesAnagrammes ? Regles.pointsBonPari : Regles.pointsBonPiege;
-      gain += p;
-      texte.add(aDesAnagrammes
-          ? 'Bon pari : ce mot a bien des anagrammes. **+${p * k}**'
-          : "Bien vu, c'était un piège : aucune anagramme. **+${p * k}**");
-      if (aDesAnagrammes && _niveau.demandeCombien) {
-        if (Regles.nombreJuste(_nombre, total)) {
-          gain += Regles.pointsBonNombre;
-          texte.add('Et le bon nombre ! **+${Regles.pointsBonNombre * k}**');
-        } else {
-          texte.add("Le nombre n'était pas le bon.");
-        }
-      }
-    } else {
+    final texte = <String>[];
+    if (!joue) {
+      texte.add('Temps écoulé : pari non joué.');
+    } else if (!juste) {
       texte.add(aDesAnagrammes
           ? 'Raté : ce mot a $total anagramme${total > 1 ? 's' : ''}.'
           : "Raté : ce mot n'a aucune anagramme.");
+      if (_coupSurPose) texte.add('Le jeton Coup sûr est perdu.');
+    } else if (!aDesAnagrammes) {
+      texte.add("Bien vu, c'était un piège : aucune anagramme. **+${_pariBase * k}**");
+    } else if (_nombreExact) {
+      texte.add('Bon pari et bon nombre ! **+${_pariBase * k}**');
+    } else {
+      texte.add('Bon pari : ce mot a bien des anagrammes. **+${_pariBase * k}**');
+      if (_niveau.demandeCombien) texte.add("Le nombre n'était pas le bon.");
     }
+    if (doubleur) texte.add('Coup sûr : points doublés.');
     if (aDesAnagrammes) {
       texte.add('À toi de ${total > 1 ? 'les' : 'la'} trouver : $total à dénicher.');
     }
-    _ajoute(gain);
+
+    _journal.last.pariJuste = juste;
+    _actualiser();
+    // Un bon « non » se décide dans la fenêtre de pari : il compte comme un
+    // mot terminé dans le premier tiers du chrono.
+    if (!aDesAnagrammes && juste && _niveau.aChrono) {
+      _accorderBonusVitesse(Regles.bonusEclair);
+      texte.add('Vitesse : **+${_journal.last.bonusVitesse}**');
+    }
     _verdict = Verdict(juste: juste, texte: texte.join(' '));
     surRetour?.call(juste ? Retour.pariJuste : Retour.pariRate);
 
@@ -383,6 +452,7 @@ class PartieController extends ChangeNotifier {
   /// Un appui sur un jeton l'envoie sur le plateau, ou le renvoie au chevalet.
   void basculerJeton(int id) {
     if (_phase != Phase.recherche) return;
+    _reprendre();
     final surPlateau = _plateau.any((j) => j.id == id);
     final depuis = surPlateau ? _plateau : _chevalet;
     final vers = surPlateau ? _chevalet : _plateau;
@@ -418,6 +488,7 @@ class PartieController extends ChangeNotifier {
   /// Début d'un glisser : le jeton quitte sa place sous le doigt.
   void saisirJeton(int id) {
     if (_phase != Phase.recherche) return;
+    if (_reprendre()) notifyListeners();
     surRetour?.call(Retour.jetonSaisi);
   }
 
@@ -432,6 +503,7 @@ class PartieController extends ChangeNotifier {
 
   void melanger() {
     if (_phase != Phase.recherche) return;
+    _reprendre();
     _chevalet.shuffle(_hasard);
     surRetour?.call(Retour.melange);
     notifyListeners();
@@ -439,6 +511,7 @@ class PartieController extends ChangeNotifier {
 
   void toutRamener() {
     if (_phase != Phase.recherche) return;
+    _reprendre();
     if (_plateau.isNotEmpty) surRetour?.call(Retour.toutRamene);
     _ramener();
     _apresCoup();
@@ -474,15 +547,18 @@ class PartieController extends ChangeNotifier {
     }
     if (courant.anagrammes.contains(mot)) {
       _trouvees.add(mot);
-      _ajoute(Regles.pointsAnagramme);
+      _anagrammesBase += Regles.pointsAnagramme;
+      _actualiser();
       _journal.last.trouvees = _trouvees.length;
       _dire('$mot ! +${Regles.pointsAnagramme * k}', TonMessage.ok);
       _etatPlateau = EtatPlateau.gagne;
       _reveler(mot);
       if (_trouvees.length == courant.anagrammes.length) {
-        _ajoute(Regles.pointsToutesTrouvees);
+        _anagrammesBase += Regles.pointsToutesTrouvees;
+        _actualiser();
         _message += ' Toutes trouvées : +${Regles.pointsToutesTrouvees * k}';
         _terminer();
+        _bonusDeVitesseDuMot();
         surRetour?.call(Retour.toutesTrouvees);
       } else {
         surRetour?.call(Retour.motTrouve);
@@ -508,8 +584,8 @@ class PartieController extends ChangeNotifier {
 
   // ------------------------------------------------------------------ indices
 
-  /// Coût d'un indice pour le niveau en cours.
-  int get coutIndice => _niveau.prixIndice;
+  /// Prix du prochain indice du mot : il monte à chaque indice acheté.
+  int get coutIndice => _niveau.prixIndice(_indices);
 
   /// Le bouton « Indice » est-il proposé ?
   bool get indicePropose => _phase == Phase.recherche;
@@ -522,24 +598,17 @@ class PartieController extends ChangeNotifier {
     return _indices >= min(_niveau.indicesMax ?? lettres, lettres);
   }
 
-  bool get indiceAbordable => _score >= coutIndice;
-
-  /// Dévoile une lettre de plus de chaque anagramme restante, contre des
-  /// points. Un indice s'achète : sans assez de points, pas d'indice.
+  /// Dévoile une lettre de plus de chaque anagramme restante. L'indice se paie
+  /// sur le gain du mot en cours, qui ne descend jamais sous zéro : les points
+  /// des mots déjà joués ne sont jamais touchés.
   void demanderIndice() {
     if (!indicePropose || indicesEpuises) return;
+    _reprendre();
     final cout = coutIndice;
-    if (!indiceAbordable) {
-      _dire('Il te faut $cout points pour un indice.', TonMessage.non);
-      surRetour?.call(Retour.indiceRefuse);
-      notifyListeners();
-      return;
-    }
     _indices += 1;
-    _score -= cout;
-    _journal.last
-      ..indices += 1
-      ..points -= cout;
+    _coutIndices += cout;
+    _journal.last.indices += 1;
+    _actualiser();
     _dire('Indice : une lettre de plus. −$cout points');
     surRetour?.call(Retour.indice);
     notifyListeners();
@@ -576,7 +645,7 @@ class PartieController extends ChangeNotifier {
   void _mesurerLaDuree() {
     final debut = _debutRecherche;
     if (debut == null) return;
-    final ecoule = _horloge().difference(debut);
+    final ecoule = (_enPauseDepuis ?? _horloge()).difference(debut);
     final limite = Duration(seconds: _niveau.chronoSecondes);
     _journal.last.duree = ecoule > limite ? limite : ecoule;
     _debutRecherche = null;
@@ -588,12 +657,46 @@ class PartieController extends ChangeNotifier {
   DateTime? _finChrono;
   int? _secondesAffichees;
 
+  /// Instant où le chrono a été arrêté pour lire un mot (`null` s'il tourne).
+  DateTime? _enPauseDepuis;
+
+  /// Le chrono est-il arrêté ? Il l'est pendant la lecture d'un mot trouvé ou
+  /// d'une origine, et repart au premier geste du joueur : lire ne coûte
+  /// jamais de temps.
+  bool get chronoEnPause => _enPauseDepuis != null;
+
   /// Secondes restantes au chrono (`null` s'il ne tourne pas).
   int? get secondesRestantes {
     final fin = _finChrono;
     if (fin == null) return null;
-    final reste = fin.difference(_horloge()).inMilliseconds;
+    final maintenant = _enPauseDepuis ?? _horloge();
+    final reste = fin.difference(maintenant).inMilliseconds;
     return max(0, (reste / 1000).ceil());
+  }
+
+  void _mettreEnPause() {
+    if (_finChrono == null || _enPauseDepuis != null) return;
+    _enPauseDepuis = _horloge();
+  }
+
+  /// Relance le chrono en lui rendant le temps de la pause : ni le temps
+  /// restant ni le temps mesuré pour le bonus de vitesse ne l'ont compté.
+  /// Vrai si le chrono était arrêté.
+  bool _reprendre() {
+    final debutPause = _enPauseDepuis;
+    if (debutPause == null) return false;
+    final pause = _horloge().difference(debutPause);
+    _enPauseDepuis = null;
+    _finChrono = _finChrono?.add(pause);
+    _debutRecherche = _debutRecherche?.add(pause);
+    return true;
+  }
+
+  /// Le joueur a fini de lire : le chrono repart.
+  void reprendreChrono() {
+    if (_phase != Phase.recherche || !_reprendre()) return;
+    surRetour?.call(Retour.bouton);
+    notifyListeners();
   }
 
   bool get chronoUrgent =>
@@ -604,6 +707,7 @@ class PartieController extends ChangeNotifier {
     _finChrono = _horloge().add(Duration(seconds: secondes));
     _secondesAffichees = secondes;
     _minuteur = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (chronoEnPause) return;
       final reste = secondesRestantes ?? 0;
       if (reste == 0) {
         if (!finie) {
@@ -618,7 +722,46 @@ class PartieController extends ChangeNotifier {
     });
   }
 
+  // Le chrono du pari tourne à part : il ne compte pas dans le temps de recherche.
+  Timer? _minuteurPari;
+  DateTime? _finPari;
+  int? _secondesPariAffichees;
+
+  /// Secondes qu'il reste pour parier (`null` s'il n'y a pas de délai).
+  int? get secondesPariRestantes {
+    final fin = _finPari;
+    if (fin == null) return null;
+    return max(0, (fin.difference(_horloge()).inMilliseconds / 1000).ceil());
+  }
+
+  bool get pariUrgent =>
+      (secondesPariRestantes ?? Regles.secondesUrgence + 1) <= 3;
+
+  void _lancerChronoPari(int secondes) {
+    _minuteurPari?.cancel();
+    _finPari = _horloge().add(Duration(seconds: secondes));
+    _secondesPariAffichees = secondes;
+    _minuteurPari = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      final reste = secondesPariRestantes ?? 0;
+      if (reste == 0) {
+        _expirerPari();
+      } else if (reste != _secondesPariAffichees) {
+        _secondesPariAffichees = reste;
+        notifyListeners();
+      }
+    });
+  }
+
+  void _annulerChronoPari() {
+    _minuteurPari?.cancel();
+    _minuteurPari = null;
+    _finPari = null;
+    _secondesPariAffichees = null;
+  }
+
   void _annulerMinuteries() {
+    _annulerChronoPari();
+    _enPauseDepuis = null;
     _debutRecherche = null;
     _minuteur?.cancel();
     _minuteur = null;
@@ -630,15 +773,43 @@ class PartieController extends ChangeNotifier {
 
   // ----------------------------------------------------------- points, sens
 
-  void _ajoute(int pointsDeBase) {
-    final n = pointsDeBase * _niveau.multiplicateur;
-    if (n == 0) return;
-    _score += n;
-    if (_journal.isNotEmpty) _journal.last.points += n;
-    if (_score > _record) {
-      _record = _score;
+  // Les points d'un mot suivent la formule du barème :
+  //   max(0, M × (pari × coup sûr + anagrammes + bonus) − indices) + vitesse
+  int _pariBase = 0;
+  int _anagrammesBase = 0;
+  int _coutIndices = 0;
+  bool _coupSurPose = false;
+
+  /// Gain du mot en cours : jamais sous zéro, bonus de vitesse exclu.
+  int get _gainNet => max(
+      0,
+      _niveau.multiplicateur * (_pariBase + _anagrammesBase) - _coutIndices);
+
+  /// Recalcule les points du mot en cours, et le record s'ils le dépassent.
+  void _actualiser() {
+    _journal.last.points = _gainNet + _journal.last.bonusVitesse;
+    final total = score;
+    if (total > _record) {
+      _record = total;
       unawaited(_stockage.ecrireRecord(_niveau, _record));
     }
+  }
+
+  /// Bonus de vitesse d'un mot terminé : part du gain net, donc indices déduits.
+  void _accorderBonusVitesse(double part) {
+    _journal.last.bonusVitesse = (_gainNet * part).round();
+    _actualiser();
+  }
+
+  /// Après un mot terminé (toutes les anagrammes), selon le tiers du chrono.
+  void _bonusDeVitesseDuMot() {
+    final duree = _journal.last.duree;
+    if (!_niveau.aChrono || duree == null) return;
+    final part = Regles.partBonusVitesse(
+        duree, Duration(seconds: _niveau.chronoSecondes));
+    if (part == 0) return;
+    _accorderBonusVitesse(part);
+    _message += ' Vitesse : +${_journal.last.bonusVitesse}';
   }
 
   /// Affiche le sens et l'étymologie d'une orthographe (case touchée).
@@ -652,6 +823,7 @@ class PartieController extends ChangeNotifier {
     _orthographeRevelee = orthographe;
     _revelationPiege = piege;
     _revelations += 1;
+    if (_phase == Phase.recherche) _mettreEnPause();
   }
 
   @override

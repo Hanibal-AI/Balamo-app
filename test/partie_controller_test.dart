@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:balamo/logic/partie_controller.dart';
 import 'package:balamo/logic/regles.dart';
 import 'package:balamo/models/etat_manche.dart';
@@ -54,7 +56,7 @@ void main() {
       expect(partie.journal.single.pariJuste, isTrue);
     });
 
-    test('intermédiaire : il faut dire combien ; le bon nombre rapporte +20, le tout ×2', () {
+    test('intermédiaire : il faut dire combien ; le bon nombre rapporte +30, le tout ×2', () {
       final partie = creerPartie(
         donneesDeTest(),
         niveau: Niveau.n4,
@@ -65,7 +67,7 @@ void main() {
       partie
         ..choisirNombre(2)
         ..validerPari();
-      expect(partie.score, (10 + 20) * 2);
+      expect(partie.score, 30 * 2, reason: 'le bon nombre remplace le +10, il ne s\'y ajoute pas');
     });
 
     test('un mauvais nombre ne rapporte que le pari', () {
@@ -80,11 +82,88 @@ void main() {
       expect(partie.score, 10 * 2);
     });
 
-    test('« 6+ » vaut pour six anagrammes ou plus', () {
-      expect(Regles.nombreJuste(6, 6), isTrue);
-      expect(Regles.nombreJuste(6, 9), isTrue);
-      expect(Regles.nombreJuste(5, 6), isFalse);
+    test('« 3+ » vaut pour trois anagrammes ou plus', () {
+      expect(Regles.nombreJuste(3, 3), isTrue);
+      expect(Regles.nombreJuste(3, 5), isTrue);
+      expect(Regles.nombreJuste(2, 3), isFalse);
       expect(Regles.nombreJuste(null, 1), isFalse);
+    });
+
+    test('bon « non » sur un piège : +50 aux niveaux 4 à 7, ×2 au niveau 4', () {
+      final partie = creerPartie(donneesDeTest(anagrammes: const []),
+          niveau: Niveau.n4)
+        ..commencerPartie()
+        ..choisirPari(false)
+        ..validerPari();
+      expect(partie.score, 50 * 2);
+    });
+
+    test('un « non » sur un mot à anagrammes ne rapporte rien', () {
+      final partie = creerPartie(donneesDeTest(), niveau: Niveau.n4)
+        ..commencerPartie()
+        ..choisirPari(false)
+        ..validerPari();
+      expect(partie.score, 0);
+    });
+
+    test('Coup sûr : un pari juste vaut double, le jeton ne sert qu\'une fois', () {
+      final partie = creerPartie(donneesDeTest(anagrammes: const []),
+          niveau: Niveau.n10)
+        ..commencerPartie();
+      expect(partie.coupSurDisponible, isTrue);
+      partie
+        ..basculerCoupSur()
+        ..choisirPari(false)
+        ..validerPari();
+      expect(partie.scoreSansVitesse, 30 * 2 * 5, reason: 'bon « non » doublé, ×5');
+      expect(partie.coupSurDisponible, isFalse);
+    });
+
+    test('Coup sûr sur un pari faux : le jeton est perdu, aucun point ne l\'est', () {
+      final partie = creerPartie(donneesDeTest(), niveau: Niveau.n7)
+        ..commencerPartie()
+        ..basculerCoupSur()
+        ..choisirPari(false)
+        ..validerPari();
+      expect(partie.score, 0);
+      expect(partie.coupSurDisponible, isFalse);
+      expect(partie.verdict!.texte, contains('Coup sûr'));
+    });
+
+    test('pas de Coup sûr avant le niveau 7', () {
+      final partie = creerPartie(donneesDeTest(), niveau: Niveau.n6)
+        ..commencerPartie();
+      expect(partie.coupSurDisponible, isFalse);
+    });
+
+    test('délai du pari : passé 10 s au niveau 3, le pari est non joué', () {
+      fakeAsync((async) {
+        final horloge = HorlogeDeTest();
+        final partie = creerPartie(donneesDeTest(),
+            niveau: Niveau.n3, horloge: horloge)
+          ..commencerPartie();
+        expect(partie.secondesPariRestantes, 10);
+        partie.choisirPari(true); // choisi, mais jamais validé
+
+        horloge.avancer(const Duration(seconds: 11));
+        async.elapse(const Duration(seconds: 11));
+
+        expect(partie.phase, Phase.recherche, reason: 'la recherche commence');
+        expect(partie.score, 0);
+        expect(partie.verdict!.juste, isFalse);
+        expect(partie.verdict!.texte, contains('non joué'));
+        expect(partie.secondesPariRestantes, isNull);
+        partie.dispose();
+      });
+    });
+
+    test('pas de délai de pari aux niveaux 1 et 2', () {
+      for (final niveau in [Niveau.n1, Niveau.n2]) {
+        final partie = creerPartie(donneesDeTest(), niveau: niveau)
+          ..commencerPartie();
+        expect(partie.secondesPariRestantes, isNull);
+        partie.dispose();
+      }
     });
   });
 
@@ -214,24 +293,60 @@ void main() {
       partie.demanderIndice();
       expect(partie.masque('POUTRE'), 'P·····');
       expect(partie.masque('TOUPER'), 'T·····');
-      expect(partie.score, 10 - Niveau.n1.prixIndice);
+      expect(partie.score, 10 - Niveau.n1.prixIndice(0));
       expect(partie.journal.single.indices, 1);
       expect(partie.journal.single.points, 5);
       expect(partie.message, contains('−5'));
     });
 
-    test('sans assez de points, pas d\'indice', () {
+    test('un indice ne fait jamais descendre un mot sous zéro, ni les mots passés', () {
       final partie = creerPartie(donneesDeTest())..commencerPartie();
       partie
         ..choisirPari(false) // mauvais pari : 0 point
-        ..validerPari();
-      expect(partie.indiceAbordable, isFalse);
-
-      partie.demanderIndice();
-      expect(partie.indices, 0);
+        ..validerPari()
+        ..demanderIndice();
+      expect(partie.indices, 1);
       expect(partie.score, 0);
-      expect(partie.masque('POUTRE'), '······');
-      expect(partie.ton, TonMessage.non);
+      expect(partie.journal.single.points, 0);
+      expect(partie.masque('POUTRE'), 'P·····');
+    });
+
+    test('un indice se paie sur le mot en cours, pas sur les mots déjà joués', () {
+      final partie = creerPartie(donneesDeTest())..commencerPartie();
+      partie
+        ..choisirPari(true)
+        ..validerPari();
+      poser(partie, 'POUTRE');
+      poser(partie, 'TOUPER'); // mot fini : 50 points
+      partie.suivant();
+      expect(partie.score, 50);
+    });
+
+    test('le prix monte à chaque indice d\'un même mot (niveau 4 : 10, 15, 20)', () {
+      final partie = creerPartie(donneesDeTest(), niveau: Niveau.n4)
+        ..commencerPartie()
+        ..choisirPari(true)
+        ..choisirNombre(2)
+        ..validerPari();
+      expect(partie.coutIndice, 10);
+      partie.demanderIndice();
+      expect(partie.coutIndice, 15);
+      partie.demanderIndice();
+      expect(partie.coutIndice, 20);
+      expect(partie.score, (30 * 2) - 25, reason: 'pari 60, indices 10 + 15');
+    });
+
+    test('exemple de la fiche : MERCI au niveau 4, un indice → 60 points', () {
+      final partie = creerPartie(
+          donneesDeTest(tuiles: 'MERCI', anagrammes: const ['CRIME']),
+          niveau: Niveau.n4)
+        ..commencerPartie()
+        ..choisirPari(true)
+        ..choisirNombre(2) // mauvais nombre : +10
+        ..validerPari()
+        ..demanderIndice(); // −10
+      poser(partie, 'CRIME');
+      expect(partie.score, (10 + 15 + 10) * 2 - 10);
     });
 
     test('la dernière lettre n\'est jamais offerte', () {
@@ -274,16 +389,17 @@ void main() {
           ..choisirPari(true)
           ..choisirNombre(1)
           ..validerPari();
-        expect(partie.coutIndice, niveau.prixIndice);
+        expect(partie.coutIndice, niveau.prixIndices.first);
         final score = partie.score;
 
         for (var i = 0; i < 5; i++) {
           partie.demanderIndice();
         }
-        final achetes = [niveau.indicesMax!, score ~/ niveau.prixIndice]
-            .reduce((a, b) => a < b ? a : b);
+        final achetes = niveau.indicesMax!;
+        final cout = [for (var i = 0; i < achetes; i++) niveau.prixIndice(i)]
+            .reduce((a, b) => a + b);
         expect(partie.indices, achetes, reason: '${niveau.numero}');
-        expect(partie.score, score - achetes * niveau.prixIndice);
+        expect(partie.score, max(0, score - cout));
         partie.dispose();
       }
     });
@@ -322,7 +438,7 @@ void main() {
       });
     });
 
-    test('trouver le mot ×3 au niveau 9', () {
+    test('trouver le mot ×4 au niveau 9, avec le bonus Éclair de +30 %', () {
       final partie = creerPartie(
         donneesDeTest(anagrammes: const ['POUTRE']),
         niveau: Niveau.n9,
@@ -332,8 +448,125 @@ void main() {
         ..choisirNombre(1)
         ..validerPari();
       poser(partie, 'POUTRE');
-      expect(partie.score, (10 + 20 + 15 + 10) * 3);
+      expect(partie.scoreSansVitesse, (30 + 15 + 10) * 4);
+      expect(partie.score, ((30 + 15 + 10) * 4 * 1.3).round());
       expect(partie.secondesRestantes, isNull, reason: 'le chrono s\'arrête avec la manche');
+    });
+
+    test('lire un mot trouvé met le chrono en pause jusqu\'au geste suivant', () {
+      fakeAsync((async) {
+        final horloge = HorlogeDeTest();
+        final partie = creerPartie(donneesDeTest(),
+            niveau: Niveau.n3, horloge: horloge)
+          ..commencerPartie()
+          ..choisirPari(true)
+          ..validerPari();
+        void attendre(int secondes) {
+          horloge.avancer(Duration(seconds: secondes));
+          async.elapse(Duration(seconds: secondes));
+        }
+
+        attendre(10);
+        poser(partie, 'POUTRE'); // il en reste une : le mot est à lire
+        expect(partie.chronoEnPause, isTrue);
+        expect(partie.secondesRestantes, 80);
+
+        attendre(300); // la lecture dure aussi longtemps qu'il faut
+        expect(partie.phase, Phase.recherche, reason: 'pas de temps écoulé en pause');
+        expect(partie.secondesRestantes, 80);
+
+        partie.basculerJeton(partie.chevalet.first.id);
+        expect(partie.chronoEnPause, isFalse);
+        attendre(5);
+        expect(partie.secondesRestantes, 75);
+        partie.dispose();
+      });
+    });
+
+    test('toucher la pastille ou lire une origine : pause puis reprise', () {
+      final partie = creerPartie(donneesDeTest(), niveau: Niveau.n3)
+        ..commencerPartie()
+        ..choisirPari(true)
+        ..validerPari()
+        ..reveler('TROUPE');
+      expect(partie.chronoEnPause, isTrue);
+      partie.reprendreChrono();
+      expect(partie.chronoEnPause, isFalse);
+      partie.dispose();
+    });
+
+    test('la pause ne compte pas dans le bonus de vitesse', () {
+      final horloge = HorlogeDeTest();
+      final partie = creerPartie(donneesDeTest(),
+          niveau: Niveau.n3, horloge: horloge)
+        ..commencerPartie()
+        ..choisirPari(true)
+        ..validerPari();
+      horloge.avancer(const Duration(seconds: 10));
+      poser(partie, 'POUTRE');
+      horloge.avancer(const Duration(seconds: 120)); // lecture
+      poser(partie, 'TOUPER');
+      // 10 s de recherche utile : premier tiers du chrono (30 s) → Éclair.
+      expect(partie.journal.single.duree, const Duration(seconds: 10));
+      expect(partie.score,
+          partie.scoreSansVitesse + (partie.scoreSansVitesse * 0.30).round());
+    });
+
+    test('pas de pause sans chrono', () {
+      final partie = creerPartie(donneesDeTest())
+        ..commencerPartie()
+        ..choisirPari(true)
+        ..validerPari();
+      poser(partie, 'POUTRE');
+      expect(partie.chronoEnPause, isFalse);
+    });
+
+    test('bonus de vitesse : +30 % au 1er tiers, +15 % au 2e, rien ensuite', () {
+      for (final (secondes, bonus) in [(20, 0.30), (50, 0.15), (80, 0.0)]) {
+        final horloge = HorlogeDeTest();
+        final partie = creerPartie(donneesDeTest(anagrammes: const ['POUTRE']),
+            niveau: Niveau.n3, horloge: horloge)
+          ..commencerPartie()
+          ..choisirPari(true)
+          ..validerPari();
+        horloge.avancer(Duration(seconds: secondes));
+        poser(partie, 'POUTRE');
+        const gain = 10 + 15 + 10;
+        expect(partie.scoreSansVitesse, gain, reason: '$secondes s');
+        expect(partie.score, gain + (gain * bonus).round(), reason: '$secondes s');
+        partie.dispose();
+      }
+    });
+
+    test('le bonus de vitesse se calcule sur le gain net, indices déduits', () {
+      final partie = creerPartie(donneesDeTest(anagrammes: const ['POUTRE']),
+          niveau: Niveau.n3)
+        ..commencerPartie()
+        ..choisirPari(true)
+        ..validerPari()
+        ..demanderIndice(); // −5
+      poser(partie, 'POUTRE');
+      expect(partie.scoreSansVitesse, 35 - 5);
+      expect(partie.score, 30 + (30 * 0.30).round());
+    });
+
+    test('un bon « non » sur un piège au chrono : +30 % de vitesse', () {
+      final partie = creerPartie(donneesDeTest(anagrammes: const []),
+          niveau: Niveau.n3)
+        ..commencerPartie()
+        ..choisirPari(false)
+        ..validerPari();
+      expect(partie.scoreSansVitesse, 30);
+      expect(partie.score, 30 + 9);
+    });
+
+    test('pas de bonus de vitesse sans chrono', () {
+      final partie = creerPartie(donneesDeTest(anagrammes: const ['POUTRE']))
+        ..commencerPartie()
+        ..choisirPari(true)
+        ..validerPari();
+      poser(partie, 'POUTRE');
+      expect(partie.score, partie.scoreSansVitesse);
     });
   });
 

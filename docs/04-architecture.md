@@ -85,8 +85,8 @@ android/  ios/                Projets natifs générés par Flutter
 
 | Pour changer | Ouvre | Et modifie |
 | --- | --- | --- |
-| Les points d'un bon pari, d'une anagramme, du bonus | `lib/logic/regles.dart` | `pointsBonPari`, `pointsBonPiege`, `pointsBonNombre`, `pointsAnagramme`, `pointsToutesTrouvees` |
-| Le multiplicateur, le chrono, les pièges, le prix et le nombre d'indices, l'objectif d'un niveau | `lib/models/niveau.dart` | les valeurs de `n1` à `n10` |
+| Les points d'un bon pari, d'une anagramme, du bonus | `lib/logic/regles.dart` | `pointsBonPari`, `pointsBonNombre`, `pointsAnagramme`, `pointsToutesTrouvees`, `bonusEclair`, `bonusRapide` |
+| Le multiplicateur, le gain d'un bon « non » (`gainNon`), la part de pièges, le délai du pari, le chrono, le Coup sûr, les prix et le nombre d'indices, l'objectif d'un niveau | `lib/models/niveau.dart` | les valeurs de `n1` à `n10` |
 | Le nombre de mots d'une partie | `lib/logic/regles.dart` | `motsParPartie` |
 | La façon de composer une partie | `lib/logic/tirage.dart` | `composerPioche` |
 | Ce qui se passe quand un mot est posé, quand le temps est écoulé, etc. | `lib/logic/partie_controller.dart` | `_apresCoup`, `validerPari`, `demanderIndice`, `abandonner`… |
@@ -95,11 +95,19 @@ L'accueil et la feuille « Règles et points » lisent ces valeurs : ils se mett
 
 #### Comment fonctionnent les indices
 
-Le bouton **Indice** dévoile une lettre de plus de chaque anagramme restante (jamais la dernière). Son prix (`prixIndice`, de 5 à 100 points) et le nombre autorisé par mot (`indicesMax`) dépendent du niveau :
+Le bouton **Indice** dévoile une lettre de plus de chaque anagramme restante (jamais la dernière). Ses prix (`prixIndices`, de 5 à 100 points, croissants sur un même mot) et le nombre autorisé par mot (`indicesMax`) dépendent du niveau.
 
-- l'indice **s'achète** : sans assez de points pour son coût, il est refusé (le score ne devient jamais négatif, et on ne peut pas se servir gratuitement en début de partie) ;
-- le bilan indique le nombre d'indices utilisés et les points de la manche, indices déduits ;
-- le record retient le meilleur score atteint.
+#### La formule du score d'un mot
+
+`max(0, M × (P × J + 15·a + 10·G) − I) + T`, calculée par `PartieController._actualiser()` :
+
+- `M` : multiplicateur du niveau ; `P` : points du pari ; `J` : 2 si le Coup sûr est posé sur un pari juste ; `a` : anagrammes trouvées ; `G` : 1 si toutes sont trouvées ; `I` : prix des indices achetés sur ce mot ; `T` : bonus de vitesse.
+- un indice se paie sur le gain du mot en cours, jamais sous zéro : les mots déjà joués ne sont pas touchés ;
+- `T` = 30 % (premier tiers du chrono) ou 15 % (deuxième tiers) du gain net, aux niveaux à chrono seulement ; un bon « non » compte comme 30 % ;
+- l'objectif et les étoiles se calculent sans `T` (`scoreSansVitesse`) ;
+- le chrono de recherche se met en pause quand un mot trouvé (ou une origine) s'affiche, et repart au premier geste du joueur ou au toucher de la pastille ; le temps de pause ne compte ni dans le temps restant ni dans le bonus de vitesse ;
+- le pari a un délai aux niveaux 3 à 10 (`pariSecondes`) : passé ce délai, il est non joué ;
+- le jeton Coup sûr (niveaux 7 à 10, un par partie) double un pari juste.
 
 ### …l'apparence
 

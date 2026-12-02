@@ -56,8 +56,12 @@ class BilanManche {
   /// Nombre d'indices demandés pendant la manche.
   int indices = 0;
 
-  /// Points de la manche, indices déduits (peut être négatif).
+  /// Points du mot : jamais sous zéro, indices déduits, bonus de vitesse inclus.
   int points = 0;
+
+  /// Part des [points] qui vient du bonus de vitesse. Elle ne compte ni pour
+  /// l'objectif ni pour les étoiles.
+  int bonusVitesse = 0;
 
   /// Temps de recherche, mesuré dans les niveaux de compétition (`null` en
   /// entraînement et sur un mot piège).

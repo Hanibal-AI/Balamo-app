@@ -148,7 +148,7 @@ void main() {
     await tester.tap(find.text('Oui'));
     await tester.pumpAndSettle();
     expect(find.text('Combien ?'), findsOneWidget);
-    expect(find.text('6+'), findsOneWidget);
+    expect(find.text('3+'), findsOneWidget);
     expect(partie.pariValidable, isFalse);
     await tester.tap(find.text('2'));
     await tester.pump();

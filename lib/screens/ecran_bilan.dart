@@ -95,6 +95,13 @@ class EcranBilan extends StatelessWidget {
                 couleur: partie.objectifAtteint ? c.ok : c.encre,
                 graisse: FontWeight.w700),
           ),
+          if (partie.etoiles > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${'★' * partie.etoiles}${'☆' * (3 - partie.etoiles)}',
+              style: Typo.ui(24, couleur: c.violette),
+            ),
+          ],
           if (partie.niveau.aChrono) ...[
             const SizedBox(height: 8),
             Text(
