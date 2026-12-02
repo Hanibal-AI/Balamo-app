@@ -48,8 +48,7 @@ class Mot {
   Mot completePar(Complement complement) {
     final ajouteDefinition =
         definition.isEmpty && complement.definition.isNotEmpty;
-    final ajouteEtymologie =
-        !aEtymologie && complement.etymologie.isNotEmpty;
+    final ajouteEtymologie = !aEtymologie && complement.aEtymologie;
     if (!ajouteDefinition && !ajouteEtymologie) return this;
     return Mot(
       lemme: lemme,
@@ -58,15 +57,16 @@ class Mot {
       statut: ajouteDefinition ? 'à relire' : statut,
       certitude: certitude,
       racines: racines,
-      fiche: ajouteEtymologie
-          ? Fiche(
-              enUnePhrase: complement.etymologie,
-              origine: '',
-              aRetenir: fiche.aRetenir,
-              sources: fiche.sources,
-              etapes: fiche.etapes,
-            )
-          : fiche,
+      fiche: !ajouteEtymologie
+          ? fiche
+          : complement.fiche ??
+              Fiche(
+                enUnePhrase: complement.etymologie,
+                origine: '',
+                aRetenir: fiche.aRetenir,
+                sources: fiche.sources,
+                etapes: fiche.etapes,
+              ),
     );
   }
 
@@ -84,16 +84,33 @@ class Mot {
       );
 }
 
-/// Définition et étymologie importées du CSV pour un mot (vides si absentes).
+/// Définition et étymologie importées pour un mot (vides si absentes) : une
+/// phrase venue du CSV, ou une [fiche] complète venue de
+/// `tool/importer_fiches.dart`.
 class Complement {
-  const Complement({this.definition = '', this.etymologie = ''});
+  const Complement({
+    this.definition = '',
+    this.etymologie = '',
+    this.fiche,
+    this.indiceOrigine = '',
+  });
 
   final String definition;
   final String etymologie;
+  final Fiche? fiche;
+
+  /// Phrase de l'indice « Origine » : d'où vient ce mot, sans le nommer.
+  final String indiceOrigine;
+
+  bool get aEtymologie => etymologie.isNotEmpty || fiche != null;
 
   factory Complement.fromJson(Map<String, dynamic> j) => Complement(
         definition: (j['definition'] ?? '') as String,
         etymologie: (j['etymologie'] ?? '') as String,
+        fiche: j['fiche'] == null
+            ? null
+            : Fiche.fromJson(j['fiche'] as Map<String, dynamic>),
+        indiceOrigine: (j['indice_origine'] ?? '') as String,
       );
 }
 

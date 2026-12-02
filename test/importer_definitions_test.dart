@@ -69,6 +69,35 @@ void main() {
       expect(resultat.complements['CAVE'], {'definition': 'Bon texte.'});
     });
 
+    test('lit la colonne facultative de l\'indice d\'origine', () {
+      final resultat = importer([
+        '$_entete|indice_origine',
+        'CAVE|cave|C1|Sous-sol.|Du latin.|vient d\'un creux',
+      ], _donnees());
+
+      expect(resultat.erreurs, isEmpty);
+      expect(resultat.complements['CAVE']!['indice_origine'], 'vient d\'un creux');
+    });
+
+    test('refuse un indice qui nomme le mot ou qui est trop long', () {
+      final resultat = importer([
+        '$_entete|indice_origine',
+        'CAVE|cave|C1|||la cave vient du latin',
+        'AVEC|avec|C1|||${'x' * 81}',
+        'CAVE|cave|C1||',
+      ], _donnees());
+
+      expect(resultat.erreurs, hasLength(3));
+      expect(resultat.erreurs[0], contains('contient le mot « cave »'));
+      expect(resultat.erreurs[1], contains('plus de 80 caractères'));
+      expect(resultat.erreurs[2], contains('5 colonnes au lieu de 6'));
+    });
+
+    test('le fichier à 5 colonnes reste accepté', () {
+      expect(importer([_entete, 'CAVE|cave|C1|Texte.|'], _donnees()).erreurs,
+          isEmpty);
+    });
+
     test('refuse un fichier sans le bon en-tête', () {
       expect(() => importer(['id;mot'], _donnees()), throwsFormatException);
     });
@@ -102,6 +131,15 @@ void main() {
 
       expect(sens.mot.definition, isEmpty);
       expect(sens.mot.definitionARelire, isFalse);
+    });
+
+    test('l\'indice d\'origine d\'une orthographe est lu dans les compléments', () {
+      final donnees = _donnees(complements: const {
+        'CAVE': Complement(indiceOrigine: 'vient d\'un creux'),
+      });
+
+      expect(donnees.indiceOrigine('CAVE'), 'vient d\'un creux');
+      expect(donnees.indiceOrigine('AVEC'), isNull);
     });
   });
 }

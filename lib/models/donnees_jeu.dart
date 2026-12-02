@@ -96,6 +96,12 @@ class DonneesJeu {
   /// Textes importés (`assets/donnees/definitions.json`), par orthographe.
   final Map<String, Complement> complements;
 
+  /// La phrase de l'indice « Origine » d'une orthographe, si elle est connue.
+  String? indiceOrigine(String orthographe) {
+    final phrase = complements[orthographe]?.indiceOrigine ?? '';
+    return phrase.isEmpty ? null : phrase;
+  }
+
   /// L'entrée de dictionnaire du mot proposé, s'il en a une.
   Mot? motDe(EntreePartie entree) {
     for (final sens in sensDe(entree.tuiles)) {

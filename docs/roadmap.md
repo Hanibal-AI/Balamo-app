@@ -23,7 +23,8 @@ Pas d'indice d'origine aux niveaux 1 à 4. Il se paie comme les autres indices, 
 
 **Ce qu'il faut construire :**
 
-- [ ] **Les données.** Une phrase d'origine par anagramme jouable, courte, en une ligne. Le dictionnaire actuel n'a que des fiches étymologiques longues : il faut une nouvelle colonne ou un nouveau fichier, avec son import (voir `tool/importer_definitions.dart`).
+- [x] **Le format des données.** Colonne facultative `indice_origine` du CSV et champ facultatif du JSON, importés par `tool/importer_definitions.dart` et `tool/importer_fiches.dart`, lus par `DonneesJeu.indiceOrigine()` (voir [le mode d'emploi](tasks/LISEZMOI.md)).
+- [ ] **Les données elles-mêmes.** Écrire une phrase par anagramme jouable (aucune n'est encore fournie), en commençant par les niveaux 5 et 6.
 - [ ] **Le règlement.** Dans `Niveau`, un prix d'origine (ou la règle « prix du 2e indice »), et dans `PartieController` une méthode `demanderOrigine()` : choix de l'anagramme dévoilée, calcul du coût, message.
 - [ ] **L'écran.** Un bouton « Origine » à côté de « Indice » dès le niveau 5, avec son prix. La phrase s'affiche sous les cases d'anagrammes.
 - [ ] **Le temps.** Lire une origine ne coûte jamais de temps : le chrono se met en pause pendant la lecture, comme pour un mot trouvé (voir `chronoEnPause`).
@@ -34,15 +35,15 @@ Pas d'indice d'origine aux niveaux 1 à 4. Il se paie comme les autres indices, 
 - L'indice d'origine compte-t-il dans le quota d'indices du mot (`indicesMax`) ou s'y ajoute-t-il ?
 - Quelle anagramme dévoile-t-il quand il en reste plusieurs : la première non trouvée, ou le joueur choisit ?
 - Que fait-on d'une anagramme sans phrase d'origine : indice masqué, ou refusé sans payer ?
-- Qui écrit les phrases (le partenaire, une IA relue) et dans quel format ? Même règle que pour les étymologies : en cas de doute, ne rien inventer.
+- Qui écrit les phrases (le partenaire, une IA relue) ? Le format est prêt ; même règle que pour les étymologies : en cas de doute, ne rien inventer.
 
-### 2. Importer les étymologies de `mots-remplis.json`
+### 2. Remplir les 141 000 mots restants
 
-**Source :** le fichier rendu par le partenaire (613 mots, de C1 à C5).
+Les 613 premiers mots sont importés (voir « Fait »). Il reste les mots de `docs/tasks/mots-sans-definition.csv` : même chaîne de travail, par lots, en commençant par les C1.
 
-- [ ] Choisir le format : garder la structure en étapes (une étymologie de ~38 paragraphes) ou l'aplatir en une ligne pour le CSV actuel (`docs/tasks/mots-sans-definition.csv`, 141 245 mots à remplir).
-- [ ] Écrire le convertisseur vers `assets/donnees/definitions.json`.
-- [ ] Si les étapes sont gardées : adapter l'écran de révélation (`lib/widgets/revelation.dart`) pour les afficher.
+- [ ] Décider si les lots suivants sont rendus au format fiche complète (comme `mots-remplis.json`) ou en une phrase (CSV).
+- [ ] Faire compter les mots de `fiches.json` comme remplis dans le rapport de `tool/importer_definitions.dart` (aujourd'hui, les 613 restent listés « sans définition »).
+- [ ] Relire les définitions importées : elles portent la mention « définition à relire ».
 
 ### 3. Le mode Serein
 
@@ -65,6 +66,7 @@ Pas d'indice d'origine aux niveaux 1 à 4. Il se paie comme les autres indices, 
 
 ## Fait
 
+- [x] Import des 613 fiches de `mots-remplis.json` (`tool/importer_fiches.dart`, `assets/donnees/fiches.json`) : définition, voyage du mot en étapes, « À retenir » et sources.
 - [x] Barème, pari à échelle, Coup sûr, prix d'indices croissants, étoiles (fiche « Balamo, score et niveaux »).
 - [x] Délai du pari, bonus de vitesse, pause du chrono pendant la lecture d'un mot.
 - [x] Documentation du gameplay : [05 · Gameplay](05-gameplay.md).

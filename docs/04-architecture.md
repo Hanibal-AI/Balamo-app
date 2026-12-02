@@ -160,6 +160,10 @@ Le dictionnaire (définitions et étymologies) est dans `assets/donnees/balamo.j
 
 Les définitions et étymologies saisies dans `docs/tasks/mots-sans-definition.csv` sont importées dans `assets/donnees/definitions.json` par `dart run tool/importer_definitions.dart` (voir [le mode d'emploi](tasks/LISEZMOI.md)).
 
+Les fiches complètes de `docs/informations/mots-remplis.json` sont importées dans `assets/donnees/fiches.json` par `dart run tool/importer_fiches.dart` : les paragraphes du fichier sont rangés dans une `Fiche` (phrase, étapes, « À retenir », sources). `DepotDonnees.fusionner()` réunit `definitions.json` et `fiches.json` au chargement ; `Mot.completePar()` ne comble que les manques du dictionnaire.
+
+La phrase de l'indice « Origine » (`indice_origine`, colonne facultative du CSV et champ facultatif du JSON) suit le même chemin : elle est portée par `Complement.indiceOrigine` et lue par `DonneesJeu.indiceOrigine(orthographe)`. `erreurIndiceOrigine()` (dans `tool/importer_definitions.dart`) la refuse si elle dépasse 80 caractères ou contient le mot.
+
 Le dictionnaire contient :
 
 - `mots` : les entrées de dictionnaire (définition, racines, fiche étymologique en mini-markdown) ;

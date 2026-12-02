@@ -16,6 +16,27 @@ const _dossier = 'assets/donnees';
 const _sortie = '$_dossier/definitions.json';
 const _entete = 'id|mot|categorie|definition|etymologie';
 
+/// En-tête d'un lot qui fournit aussi la phrase de l'indice « Origine ». La
+/// colonne est facultative : le fichier actuel garde ses 5 colonnes.
+const _enteteAvecOrigine = '$_entete|indice_origine';
+
+/// Longueur maximale de la phrase d'indice (« vient du lin »).
+const longueurMaxIndiceOrigine = 80;
+
+/// Pourquoi cette phrase d'indice est refusée, ou `null` si elle convient.
+///
+/// L'indice doit tenir en une courte phrase et ne pas contenir le mot qu'il
+/// aide à trouver.
+String? erreurIndiceOrigine(String indice, String mot) {
+  if (indice.length > longueurMaxIndiceOrigine) {
+    return 'indice d\'origine de plus de $longueurMaxIndiceOrigine caractères.';
+  }
+  if (indice.toLowerCase().contains(mot.toLowerCase())) {
+    return 'l\'indice d\'origine contient le mot « $mot ».';
+  }
+  return null;
+}
+
 /// Au-delà, les erreurs suivantes sont seulement comptées.
 const _erreursAffichees = 20;
 
@@ -62,7 +83,8 @@ void main(List<String> arguments) {
 
 /// Résultat de la lecture du CSV.
 typedef Import = ({
-  /// Textes ajoutés au dictionnaire, par jetons (« DEJA »).
+  /// Textes ajoutés au dictionnaire, par jetons (« DEJA ») : `definition`,
+  /// `etymologie` et `indice_origine`.
   Map<String, Map<String, String>> complements,
 
   /// Une phrase par ligne refusée, avec son numéro.
@@ -76,11 +98,15 @@ typedef Import = ({
 ///
 /// Lève une [FormatException] si l'en-tête n'est pas celui attendu.
 Import importer(List<String> lignes, DonneesJeu donnees) {
-  if (lignes.isEmpty || lignes.first.replaceFirst('﻿', '') != _entete) {
-    throw const FormatException('la première ligne doit être « $_entete ».');
+  final entete = lignes.isEmpty ? '' : lignes.first.replaceFirst('﻿', '');
+  if (entete != _entete && entete != _enteteAvecOrigine) {
+    throw const FormatException(
+        'la première ligne doit être « $_entete » ou « $_enteteAvecOrigine ».');
   }
+  final avecOrigine = entete == _enteteAvecOrigine;
+  final nombreColonnes = avecOrigine ? 6 : 5;
 
-  final mots = _motsDuJeu(donnees);
+  final mots = motsDuJeu(donnees);
   final vus = <String>{};
   final complements = <String, Map<String, String>>{};
   final erreurs = <String>[];
@@ -90,11 +116,12 @@ Import importer(List<String> lignes, DonneesJeu donnees) {
     void refuser(String raison) => erreurs.add('Ligne ${i + 1} : $raison');
 
     final colonnes = lignes[i].split('|').map((c) => c.trim()).toList();
-    if (colonnes.length != 5) {
-      refuser('${colonnes.length} colonnes au lieu de 5.');
+    if (colonnes.length != nombreColonnes) {
+      refuser('${colonnes.length} colonnes au lieu de $nombreColonnes.');
       continue;
     }
-    final [id, mot, categorie, definition, etymologie] = colonnes;
+    final [id, mot, categorie, definition, etymologie] = colonnes.sublist(0, 5);
+    final indice = avecOrigine ? colonnes[5] : '';
     final attendu = mots[id];
     if (attendu == null) {
       refuser('id « $id » inconnu dans le jeu.');
@@ -103,6 +130,8 @@ Import importer(List<String> lignes, DonneesJeu donnees) {
           'et la catégorie ${attendu.categorie}.');
     } else if (!vus.add(id)) {
       refuser('id « $id » en double.');
+    } else if (indice.isNotEmpty && erreurIndiceOrigine(indice, mot) != null) {
+      refuser(erreurIndiceOrigine(indice, mot)!);
     } else {
       // Le dictionnaire du jeu reste prioritaire : on ne garde que les manques.
       final ajout = {
@@ -110,6 +139,7 @@ Import importer(List<String> lignes, DonneesJeu donnees) {
           'definition': definition,
         if (etymologie.isNotEmpty && !attendu.aEtymologie)
           'etymologie': etymologie,
+        if (indice.isNotEmpty) 'indice_origine': indice,
       };
       if (ajout.isNotEmpty) complements[id] = ajout;
     }
@@ -127,7 +157,7 @@ Import importer(List<String> lignes, DonneesJeu donnees) {
   return (complements: complements, erreurs: erreurs, restants: restants);
 }
 
-typedef _Mot = ({
+typedef MotDuJeu = ({
   String mot,
   String categorie,
   bool aDefinition,
@@ -135,8 +165,8 @@ typedef _Mot = ({
 });
 
 /// Chaque mot et anagramme du jeu, avec ce que le dictionnaire en dit déjà.
-Map<String, _Mot> _motsDuJeu(DonneesJeu donnees) {
-  final mots = <String, _Mot>{};
+Map<String, MotDuJeu> motsDuJeu(DonneesJeu donnees) {
+  final mots = <String, MotDuJeu>{};
   for (final entree in donnees.partie) {
     final jetons = [entree.tuiles, ...entree.anagrammes];
     for (final (i, id) in jetons.indexed) {

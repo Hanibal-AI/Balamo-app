@@ -7,6 +7,7 @@ import 'package:balamo/models/donnees_jeu.dart';
 import 'package:balamo/models/etat_manche.dart';
 import 'package:balamo/models/mot.dart';
 import 'package:balamo/models/niveau.dart';
+import 'package:balamo/services/depot_donnees.dart';
 import 'package:balamo/services/stockage.dart';
 
 Map<String, dynamic> _lire(String nom) =>
@@ -14,8 +15,11 @@ Map<String, dynamic> _lire(String nom) =>
         as Map<String, dynamic>;
 
 /// Les vraies données du jeu, lues directement dans `assets/`.
-DonneesJeu chargerVraiesDonnees() =>
-    DonneesJeu.fromJson(_lire('balamo'), _lire('mastergrid'));
+DonneesJeu chargerVraiesDonnees() => DonneesJeu.fromJson(
+      _lire('balamo'),
+      _lire('mastergrid'),
+      DepotDonnees.fusionner(_lire('definitions'), _lire('fiches')),
+    );
 
 Mot _mot(String lemme) => Mot(
       lemme: lemme,
