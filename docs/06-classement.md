@@ -30,12 +30,14 @@ Limite connue : l'identité vit dans l'appareil. Désinstaller l'app ou effacer 
 ## Mise en place du serveur (une fois)
 
 1. Tableau de bord Supabase > Authentication > Sign In / Providers : activer **Allow anonymous sign-ins**.
-2. Appliquer `supabase/migrations/20261202000000_classement.sql` : automatiquement par la CI (voir ci-dessous), ou en collant le fichier dans « SQL Editor », ou avec `supabase link --project-ref <ref>` puis `supabase db push`.
+2. Appliquer `supabase/migrations/20261202000000_classement.sql` : en collant le fichier dans « SQL Editor », ou avec `supabase link --project-ref <ref>` puis `supabase db push`.
 3. Lancer l'application : l'écran Classement doit s'ouvrir sans erreur.
 
-### Migrations automatiques
+### Migrations et mise en pause
 
-Le workflow `.github/workflows/supabase-migrations.yml` lance `supabase db push` **à la main** depuis l'onglet Actions (jamais à un push : les migrations déjà appliquées à la main le feraient échouer). Il demande deux secrets GitHub : `SUPABASE_ACCESS_TOKEN` (jeton créé sur supabase.com/dashboard/account/tokens) et `SUPABASE_DB_PASSWORD`. Une migration appliquée ne se modifie plus : toute évolution de la base passe par un nouveau fichier daté.
+Les migrations s'appliquent à la main (SQL Editor, ou `supabase db push`) : une migration appliquée ne se modifie plus, toute évolution de la base passe par un nouveau fichier daté. `20261202010000_ping.sql` crée `ping()`, appelable sans connexion, utile si on veut un appel planifié.
+
+Le plan gratuit de Supabase met un projet en pause après 7 jours sans activité. Aucun cron ne l'empêche aujourd'hui : tant que les joueurs utilisent l'app, leurs requêtes comptent comme activité ; sinon, relancer le projet depuis le tableau de bord.
 
 Pour viser un autre projet : `--dart-define=SUPABASE_URL=… --dart-define=SUPABASE_PUBLISHABLE_KEY=…`.
 
