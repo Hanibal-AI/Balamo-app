@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/niveau.dart';
 import '../models/score_partie.dart';
 import '../services/classement.dart';
+import '../services/stockage.dart';
 
 /// Où en est l'envoi du score de la dernière partie classée.
 enum EtatEnvoi { aucun, enCours, envoye, echec }
@@ -14,12 +15,19 @@ enum EtatLecture { chargement, pret, echec }
 /// classement affiché (niveau et période choisis) et le pseudo du joueur.
 /// Aucun widget ici : l'interface lit cet état et appelle ses méthodes.
 class ClassementController extends ChangeNotifier {
-  ClassementController(this._service);
+  ClassementController(this._service, this._stockage);
 
   /// Classement qui n'accède à aucun serveur (tests, jeu hors ligne).
-  ClassementController.indisponible() : this(const ClassementIndisponible());
+  ClassementController.indisponible()
+    : this(const ClassementIndisponible(), StockageMemoire());
 
   final Classement _service;
+  final Stockage _stockage;
+
+  /// Clé du réglage « le joueur a choisi son pseudo ». Tant qu'il n'est pas
+  /// posé, aucun profil n'existe côté serveur (sauf si un score a été envoyé
+  /// sans pseudo choisi : le serveur en a alors attribué un provisoire).
+  static const String _clePseudoChoisi = 'pseudo-choisi';
 
   // --------------------------------------------------------- envoi du score
 
@@ -94,7 +102,7 @@ class ClassementController extends ChangeNotifier {
     if (niveauPrefere != null && niveauPrefere.estClasse) {
       _niveau = niveauPrefere;
     }
-    chargerPseudo();
+    if (pseudoChoisi) chargerPseudo();
     return charger();
   }
 
@@ -135,6 +143,11 @@ class ClassementController extends ChangeNotifier {
   /// Le pseudo du joueur, connu après [chargerPseudo].
   String? get pseudo => _pseudo;
 
+  /// Le joueur a-t-il choisi son pseudo ? Il le fait en lançant sa première
+  /// partie de Compétition ; avant, le classement ne lui en donne aucun.
+  bool get pseudoChoisi =>
+      _stockage.lireReglage(_clePseudoChoisi, parDefaut: false);
+
   Future<void> chargerPseudo() async {
     try {
       _pseudo = await _service.monPseudo();
@@ -149,6 +162,7 @@ class ClassementController extends ChangeNotifier {
   /// montre dans le champ de saisie.
   Future<void> changerPseudo(String pseudo) async {
     _pseudo = await _service.changerPseudo(pseudo);
+    await _stockage.ecrireReglage(_clePseudoChoisi, true);
     notifyListeners();
     await charger();
   }
@@ -157,6 +171,7 @@ class ClassementController extends ChangeNotifier {
   Future<void> supprimerCompte() async {
     await _service.supprimerCompte();
     _pseudo = null;
+    await _stockage.ecrireReglage(_clePseudoChoisi, false);
     _lignes = const [];
     _enAttente = null;
     _envoi = EtatEnvoi.aucun;

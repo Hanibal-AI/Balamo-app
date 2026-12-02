@@ -9,7 +9,11 @@ Le score classé est celui de la partie, **bonus de vitesse compris**. Les nivea
 
 ## Le joueur
 
-Aucun compte à créer : l'application ouvre une **connexion anonyme** au premier envoi. Le serveur donne un pseudo provisoire (« Joueur4821 ») que le joueur change depuis l'écran Classement (3 à 16 caractères : lettres, chiffres, `_`, `-`). Le joueur peut aussi y supprimer son compte et ses scores.
+Aucun compte à créer : l'application ouvre une **connexion anonyme** au premier envoi. Le joueur n'a pas de pseudo avant la Compétition : en lançant sa **première partie de Compétition** (niveau 3 ou plus), une fenêtre lui demande de choisir son pseudo. Il est **unique** (le serveur refuse un pseudo déjà pris, sans tenir compte des majuscules) : 3 à 16 caractères, lettres, chiffres, `_`, `-`.
+
+- « Plus tard » lance la partie quand même (utile hors ligne) ; la fenêtre revient à la partie de Compétition suivante. Si un score part entre-temps, le serveur lui a attribué un pseudo provisoire « Joueur4821 ».
+- Le pseudo se change ensuite depuis l'écran Classement ; les scores suivent le joueur (c'est son identité, pas le pseudo, qui les porte).
+- « Pseudo choisi » est un réglage local (`pseudo-choisi`, voir `ClassementController.pseudoChoisi`) : aucune migration n'a été nécessaire. Le joueur peut aussi supprimer son compte et ses scores depuis l'écran Classement.
 
 Limite connue : l'identité vit dans l'appareil. Désinstaller l'app ou effacer ses données fait perdre le pseudo et les scores en ligne (les records locaux restent aussi dans l'appareil). Une liaison à un e-mail ou à un compte Google réglerait cela.
 

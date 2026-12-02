@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../logic/classement_controller.dart';
 import '../logic/partie_controller.dart';
 import '../logic/reglages_audio.dart';
 import '../theme/couleurs.dart';
@@ -11,6 +12,18 @@ import '../widgets/choix_niveau.dart';
 import '../widgets/regles_feuille.dart';
 import 'ecran_classement.dart';
 import 'mise_en_page.dart';
+
+/// Lance la partie. Avant la première partie de Compétition, le joueur choisit
+/// son pseudo ; il peut aussi le remettre à plus tard et jouer quand même.
+Future<void> _commencer(BuildContext context) async {
+  final partie = context.read<PartieController>();
+  final classement = context.read<ClassementController>();
+  if (partie.niveau.estClasse && !classement.pseudoChoisi) {
+    await choisirPseudo(context);
+    if (!context.mounted) return;
+  }
+  partie.commencerPartie();
+}
 
 /// Accueil : choix de la catégorie et du niveau.
 class EcranAccueil extends StatelessWidget {
@@ -106,7 +119,7 @@ class EcranAccueil extends StatelessWidget {
         style: StyleBouton.principal,
         icone: Icons.play_arrow_rounded,
         hauteur: 56,
-        onPressed: partie.commencerPartie,
+        onPressed: () => _commencer(context),
       ),
     );
   }

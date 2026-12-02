@@ -197,6 +197,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Commencer la partie'));
     await tester.pumpAndSettle();
+    // Première partie de Compétition : le pseudo est remis à plus tard.
+    await tester.tap(find.text('Plus tard'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Oui'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1'));

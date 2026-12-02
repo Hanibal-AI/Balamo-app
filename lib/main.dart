@@ -51,7 +51,7 @@ class _DemarrageState extends State<Demarrage> with WidgetsBindingObserver {
       final reglages = ReglagesAudio(stockage: stockage, audio: _audio);
       final partie = PartieController(donnees: donnees, stockage: stockage)
         ..surRetour = _signaler;
-      final classement = ClassementController(await ouvrirClassement());
+      final classement = ClassementController(await ouvrirClassement(), stockage);
       partie.surPartieClassee = classement.envoyer;
       if (!mounted) {
         partie.dispose();

@@ -56,7 +56,7 @@ class _EcranClassementState extends State<EcranClassement> {
             ),
           ),
           const SizedBox(height: 18),
-          _Pseudo(pseudo: classement.pseudo),
+          _Pseudo(classement: classement),
           const SizedBox(height: 18),
           const Etiquette('Classement'),
           const SizedBox(height: 10),
@@ -113,15 +113,23 @@ class _EcranClassementState extends State<EcranClassement> {
   };
 }
 
-/// Le pseudo du joueur et le bouton pour le changer.
+/// Le pseudo du joueur et le bouton pour le changer. Avant la première partie
+/// de Compétition, il n'en a pas encore.
 class _Pseudo extends StatelessWidget {
-  const _Pseudo({required this.pseudo});
+  const _Pseudo({required this.classement});
 
-  final String? pseudo;
+  final ClassementController classement;
 
   @override
   Widget build(BuildContext context) {
     final c = context.couleurs;
+    final pseudo = classement.pseudo;
+    if (!classement.pseudoChoisi) {
+      return Text(
+        'Tu choisiras ton pseudo en lançant ta première partie de Compétition.',
+        style: Typo.ui(16.5, couleur: c.encreDouce),
+      );
+    }
     return Row(
       children: [
         Expanded(
@@ -135,7 +143,7 @@ class _Pseudo extends StatelessWidget {
         TextButton(
           onPressed: pseudo == null
               ? null
-              : () => _changerPseudo(context, pseudo!),
+              : () => choisirPseudo(context, actuel: pseudo),
           child: const Text('Changer'),
         ),
       ],
@@ -143,16 +151,22 @@ class _Pseudo extends StatelessWidget {
   }
 }
 
-Future<void> _changerPseudo(BuildContext context, String actuel) =>
+/// Ouvre la fenêtre de saisie du pseudo. Sans [actuel], c'est le premier choix
+/// du joueur : il peut le remettre à plus tard et jouer quand même. Le pseudo
+/// doit être unique : le serveur refuse un pseudo déjà pris.
+Future<void> choisirPseudo(BuildContext context, {String? actuel}) =>
     showDialog<void>(
       context: context,
       builder: (_) => _DialogPseudo(actuel: actuel),
     );
 
 class _DialogPseudo extends StatefulWidget {
-  const _DialogPseudo({required this.actuel});
+  const _DialogPseudo({this.actuel});
 
-  final String actuel;
+  /// Pseudo à modifier ; `null` au premier choix.
+  final String? actuel;
+
+  bool get premierChoix => actuel == null;
 
   @override
   State<_DialogPseudo> createState() => _DialogPseudoState();
@@ -160,7 +174,7 @@ class _DialogPseudo extends StatefulWidget {
 
 class _DialogPseudoState extends State<_DialogPseudo> {
   late final TextEditingController _saisie = TextEditingController(
-    text: widget.actuel,
+    text: widget.actuel ?? '',
   );
   String? _erreur;
   bool _enCours = false;
@@ -193,23 +207,37 @@ class _DialogPseudoState extends State<_DialogPseudo> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Ton pseudo'),
-      content: TextField(
-        controller: _saisie,
-        autofocus: true,
-        maxLength: 16,
-        enabled: !_enCours,
-        decoration: InputDecoration(
-          helperText: Classement.aideFormatPseudo,
-          helperMaxLines: 2,
-          errorText: _erreur,
-        ),
-        onSubmitted: (_) => _valider(),
+      title: Text(widget.premierChoix ? 'Choisis ton pseudo' : 'Ton pseudo'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.premierChoix)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Il apparaîtra dans le classement, et aucun autre joueur '
+                'ne peut porter le même.',
+              ),
+            ),
+          TextField(
+            controller: _saisie,
+            autofocus: true,
+            maxLength: 16,
+            enabled: !_enCours,
+            decoration: InputDecoration(
+              helperText: Classement.aideFormatPseudo,
+              helperMaxLines: 2,
+              errorText: _erreur,
+            ),
+            onSubmitted: (_) => _valider(),
+          ),
+        ],
       ),
       actions: [
         TextButton(
           onPressed: _enCours ? null : () => Navigator.of(context).pop(),
-          child: const Text('Annuler'),
+          child: Text(widget.premierChoix ? 'Plus tard' : 'Annuler'),
         ),
         FilledButton(
           onPressed: _enCours ? null : _valider,
