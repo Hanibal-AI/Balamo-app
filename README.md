@@ -12,6 +12,11 @@ Un mot du dictionnaire, trois temps :
 | --- | --- | --- | --- |
 | ![Accueil](docs/captures/01-accueil.png) | ![Pari](docs/captures/07-pari-combien.png) | ![Recherche](docs/captures/03-recherche.png) | ![Révélation](docs/captures/06-revelation.png) |
 
+# Technologies 
+
+- Flutter
+- Supabase 
+
 ## Démarrer
 
 ```bash
